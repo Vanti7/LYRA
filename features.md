@@ -18,6 +18,7 @@ Ce document liste les fonctionnalités prévues pour Lyra, leur état actuel, et
 
 | Fonctionnalité                      | Description                                    | Branche          | Statut        |
 |-----------------------------------|------------------------------------------------|------------------|---------------|
+| Saisie multiple de revenus et dépenses | Permet d'ajouter plusieurs lignes de revenus et dépenses avec libellés explicites           | feature/multi_income_expenses | À faire   |
 | Gestion des catégories de dépenses| Permet de classer et visualiser les dépenses par catégorie | feature/categories | À faire      |
 | Infographie budget                 | Graphiques (camembert, histogrammes) pour visualiser la répartition du budget | feature/charts   | À faire      |
 | Suggestions IA                    | Suggestions intelligentes d’allocation budgétaire via IA | feature/ia_suggestions | À faire  |
