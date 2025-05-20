@@ -1,4 +1,5 @@
 ## v.0.0.1 [UNRELEASED]
+### Ajouté
 
 | Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
 |-----------------------------------|------------------------------------------------                       |------------------                         |-------------- |
@@ -9,7 +10,7 @@
     - Préparation futures implémentations
 
 ## V.0.0.2 [UNRELEASED]
-
+### Ajouté
 | Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
 | Saisie revenus et dépenses        | Permet d'ajouter plusieurs lignes de revenus et dépenses avec libellés| feature/multi_income_expenses -> master   | ✅ Terminé    |
 
