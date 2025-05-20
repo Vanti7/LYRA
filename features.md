@@ -6,11 +6,13 @@ Ce document liste les fonctionnalités prévues pour Lyra, leur état actuel, et
 
 ## Fonctionnalités déjà implémentées
 
-| Fonctionnalité                      | Description                                    | Branche          | Statut        |
-|-----------------------------------|------------------------------------------------|------------------|---------------|
-| Saisie salaire et charges         | Permet de saisir salaire et charges            | main             | ✅ Terminé    |
-| Sauvegarde des données            | Sauvegarde locale dans `data.json`             | main             | ✅ Terminé    |
-| Interface graphique QML/PyQt6     | Interface minimaliste moderne                   | main             | ✅ Terminé    |
+| Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
+|-----------------------------------|------------------------------------------------                       |------------------                         |-------------- |
+| Saisie salaire et charges         | Permet de saisir salaire et charges                                   | master                                    | ✅ Terminé    |
+| Sauvegarde des données            | Sauvegarde locale dans `data.json`                                    | master                                    | ✅ Terminé    |
+| Interface graphique QML/PyQt6     | Interface minimaliste moderne                                         | master                                    | ✅ Terminé    |
+| Saisie revenus et dépenses        | Permet d'ajouter plusieurs lignes de revenus et dépenses avec libellés| feature/multi_income_expenses -> master   | ✅ Terminé    |
+
 
 ---
 
