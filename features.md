@@ -1,0 +1,44 @@
+# Lyra - Liste des fonctionnalités
+
+Ce document liste les fonctionnalités prévues pour Lyra, leur état actuel, et les branches associées.
+
+---
+
+## Fonctionnalités déjà implémentées
+
+| Fonctionnalité                      | Description                                    | Branche          | Statut        |
+|-----------------------------------|------------------------------------------------|------------------|---------------|
+| Saisie salaire et charges         | Permet de saisir salaire et charges            | main             | ✅ Terminé    |
+| Sauvegarde des données            | Sauvegarde locale dans `data.json`             | main             | ✅ Terminé    |
+| Interface graphique QML/PyQt6     | Interface minimaliste moderne                   | main             | ✅ Terminé    |
+
+---
+
+## Fonctionnalités à implémenter
+
+| Fonctionnalité                      | Description                                    | Branche          | Statut        |
+|-----------------------------------|------------------------------------------------|------------------|---------------|
+| Gestion des catégories de dépenses| Permet de classer et visualiser les dépenses par catégorie | feature/categories | À faire      |
+| Infographie budget                 | Graphiques (camembert, histogrammes) pour visualiser la répartition du budget | feature/charts   | À faire      |
+| Suggestions IA                    | Suggestions intelligentes d’allocation budgétaire via IA | feature/ia_suggestions | À faire  |
+| Export des données                | Export CSV/Excel des données de budget          | À définir        | À faire       |
+| Authentification utilisateur      | Ajout d’un système de comptes utilisateurs sécurisés | À définir        | À faire       |
+
+---
+
+## Notes
+
+- Chaque fonctionnalité majeure aura sa propre branche dédiée.
+- Le README sera mis à jour en fonction de l’état d’avancement de ces fonctionnalités.
+- Propositions et idées supplémentaires peuvent être ajoutées ci-dessous.
+
+---
+
+## Idées futures
+
+- Synchronisation avec des comptes bancaires (API)
+- Gestion multi-devises
+- Notifications et rappels personnalisés
+
+
+
