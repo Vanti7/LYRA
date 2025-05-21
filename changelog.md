@@ -1,33 +1,33 @@
-CHANGELOG
+##CHANGELOG
 
-v0.1.0 — Initialisation du projet
-
-Ajouté
-
-Saisie salaire et charges (master)
-
-Sauvegarde locale dans data.json (master)
-
-Interface graphique minimaliste avec QML/PyQt6 (master)
-
-v0.2.0 — Saisie multiple de revenus et dépenses
+###v0.1.0 — Initialisation du projet
 
 Ajouté
 
-Ajout de plusieurs lignes de revenus et dépenses avec libellés explicites (feature/multi_income_expenses)
+- Saisie salaire et charges (master)
 
-Boutons dynamiques d’ajout et de suppression, dialogues de confirmation
+- Sauvegarde locale dans data.json (master)
 
-Calcul automatique des totaux et du solde
+- Interface graphique minimaliste avec QML/PyQt6 (master)
 
-v0.3.0 — Migration vers SQLite et cache mémoire
+##v0.2.0 — Saisie multiple de revenus et dépenses
 
 Ajouté
 
-Migration de la persistance de data.json vers SQLite (feature/sqlite)
+- Ajout de plusieurs lignes de revenus et dépenses avec libellés explicites (feature/multi_income_expenses)
 
-Cache mémoire pour limiter les accès disque
+- Boutons dynamiques d’ajout et de suppression, dialogues de confirmation
 
-Ajout de la colonne updated_at pour traquer la dernière modification
+- Calcul automatique des totaux et du solde
 
-Exposition des méthodes CRUD via PyQt6 et synchronisation QML
+##v0.3.0 — Migration vers SQLite et cache mémoire
+
+Ajouté
+
+- Migration de la persistance de data.json vers SQLite (feature/sqlite)
+
+- Cache mémoire pour limiter les accès disque
+
+- Ajout de la colonne updated_at pour traquer la dernière modification
+
+- Exposition des méthodes CRUD via PyQt6 et synchronisation QML
