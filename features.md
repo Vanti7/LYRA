@@ -12,6 +12,7 @@ Ce document liste les fonctionnalités prévues pour Lyra, leur état actuel, et
 | Sauvegarde des données            | Sauvegarde locale dans `data.json`                                    | master                                    | ✅ Terminé    |
 | Interface graphique QML/PyQt6     | Interface minimaliste moderne                                         | master                                    | ✅ Terminé    |
 | Saisie revenus et dépenses        | Permet d'ajouter plusieurs lignes de revenus et dépenses avec libellés| feature/multi_income_expenses -> master   | ✅ Terminé    |
+| Migration json vers sqlite        | La persistance des data a été migré vers une base sqlite              | feature/sqlite -> master                  | ✅ Terminé    |
 
 
 ---
