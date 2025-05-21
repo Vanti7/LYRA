@@ -1,125 +1,161 @@
-import json
-import os
+import sqlite3
+from datetime import datetime
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, QVariant
 
+DB_FILE = "budget.db"
+
 class BudgetManager(QObject):
+    # Signal emitted when data changes
     dataChanged = pyqtSignal()
 
-    def __init__(self, data_file='data.json'):
+    def __init__(self):
         super().__init__()
-        self.data_file = data_file
-        self.data = {"incomes": [], "expenses": []}
-        self.load_data()
+        self._init_db()
+        self._load_cache()
 
-    def load_data(self):
-        if os.path.exists(self.data_file):
-            with open(self.data_file, 'r') as f:
-                try:
-                    self.data = json.load(f)
-                    # Ensure keys exist
-                    self.data.setdefault('incomes', [])
-                    self.data.setdefault('expenses', [])
-                except json.JSONDecodeError:
-                    self.data = {"incomes": [], "expenses": []}
-        else:
-            self.save_data()
+    def _init_db(self):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        # Create tables if missing, with updated_at
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS incomes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                label TEXT NOT NULL,
+                amount REAL NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                label TEXT NOT NULL,
+                amount REAL NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        # Ensure updated_at exists for old schema
+        for table in ("incomes", "expenses"):
+            try:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
+            except sqlite3.OperationalError:
+                pass
+        conn.commit()
+        conn.close()
 
-    def save_data(self):
-        with open(self.data_file, 'w') as f:
-            json.dump(self.data, f, indent=4)
-        self.dataChanged.emit()
+    def _load_cache(self):
+        conn = sqlite3.connect(DB_FILE)
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+        c.execute("SELECT id, label, amount, updated_at FROM incomes")
+        self._incomes = [dict(row) for row in c.fetchall()]
+        c.execute("SELECT id, label, amount, updated_at FROM expenses")
+        self._expenses = [dict(row) for row in c.fetchall()]
+        conn.close()
 
-    @pyqtSlot(str, float)
-    def add_income(self, label, amount):
-        """
-        Adds a new income entry.
-        """
-        self.data['incomes'].append({"label": label, "amount": amount})
-        self.save_data()
+    def _now(self):
+        return datetime.utcnow().isoformat()
 
-    @pyqtSlot(str, float)
-    def add_expense(self, label, amount):
-        """
-        Adds a new expense entry.
-        """
-        self.data['expenses'].append({"label": label, "amount": amount})
-        self.save_data()
-
-    @pyqtSlot(int)
-    def delete_income(self, index):
-        """
-        Deletes an income entry by index.
-        """
-        if 0 <= index < len(self.data['incomes']):
-            self.data['incomes'].pop(index)
-            self.save_data()
-
-    @pyqtSlot(int)
-    def delete_expense(self, index):
-        """
-        Deletes an expense entry by index.
-        """
-        if 0 <= index < len(self.data['expenses']):
-            self.data['expenses'].pop(index)
-            self.save_data()
-
-    @pyqtSlot()
-    def reset_data(self):
-        """
-        Resets all incomes and expenses.
-        """
-        self.data = {"incomes": [], "expenses": []}
-        self.save_data()
+    # ===== Exposés à QML =====
 
     @pyqtSlot(result=QVariant)
     def get_incomes(self):
-        """
-        Returns the list of incomes.
-        """
-        return self.data['incomes']
+        return self._incomes
 
     @pyqtSlot(result=QVariant)
     def get_expenses(self):
-        """
-        Returns the list of expenses.
-        """
-        return self.data['expenses']
+        return self._expenses
+
+    @pyqtSlot(str, float)
+    def add_income(self, label, amount):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO incomes (label, amount, updated_at) VALUES (?, ?, ?)",
+            (label, amount, self._now())
+        )
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
+
+    @pyqtSlot(int, str, float)
+    def update_income(self, row_id, label, amount):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute(
+            "UPDATE incomes SET label = ?, amount = ?, updated_at = ? WHERE id = ?",
+            (label, amount, self._now(), row_id)
+        )
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
+
+    @pyqtSlot(int)
+    def delete_income(self, row_id):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute("DELETE FROM incomes WHERE id = ?", (row_id,))
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
+
+    @pyqtSlot(str, float)
+    def add_expense(self, label, amount):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO expenses (label, amount, updated_at) VALUES (?, ?, ?)",
+            (label, amount, self._now())
+        )
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
+
+    @pyqtSlot(int, str, float)
+    def update_expense(self, row_id, label, amount):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute(
+            "UPDATE expenses SET label = ?, amount = ?, updated_at = ? WHERE id = ?",
+            (label, amount, self._now(), row_id)
+        )
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
+
+    @pyqtSlot(int)
+    def delete_expense(self, row_id):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute("DELETE FROM expenses WHERE id = ?", (row_id,))
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
+
+    @pyqtSlot()
+    def reset_data(self):
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute("DELETE FROM incomes")
+        c.execute("DELETE FROM expenses")
+        conn.commit()
+        conn.close()
+        self._load_cache()
+        self.dataChanged.emit()
 
     @pyqtSlot(result=float)
     def get_total_income(self):
-        """
-        Returns the total sum of incomes.
-        """
-        return sum(item['amount'] for item in self.data['incomes'])
+        return sum(item['amount'] for item in self._incomes)
 
     @pyqtSlot(result=float)
     def get_total_expenses(self):
-        """
-        Returns the total sum of expenses.
-        """
-        return sum(item['amount'] for item in self.data['expenses'])
+        return sum(item['amount'] for item in self._expenses)
 
     @pyqtSlot(result=float)
     def get_balance(self):
-        """
-        Returns the balance (total incomes - total expenses).
-        """
         return self.get_total_income() - self.get_total_expenses()
-
-    @pyqtSlot(int, str, float)
-    def update_income(self, index, label, amount):
-        """
-        Updates an existing income entry.
-        """
-        if 0 <= index < len(self.data['incomes']):
-            self.data['incomes'][index] = {"label": label, "amount": amount}
-            self.save_data()
-
-    @pyqtSlot(int, str, float)
-    def update_expense(self, index, label, amount):
-        """
-        Updates an existing expense entry.
-        """
-        if 0 <= index < len(self.data['expenses']):
-            self.data['expenses'][index] = {"label": label, "amount": amount}
-            self.save_data()

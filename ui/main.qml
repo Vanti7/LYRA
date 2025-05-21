@@ -35,7 +35,7 @@ ApplicationWindow {
         anchors.topMargin: 4
     }
 
-    // Confirmation dialog using Controls.Dialog
+    // Confirmation dialog
     Dialog {
         id: confirmDialog
         title: dialogTitle
@@ -43,22 +43,22 @@ ApplicationWindow {
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: dialogAccepted()
     }
-
-    // Dialog properties
     property string dialogTitle: ""
     property var dialogAccepted: function() {}
 
-    // Refresh data function
+    // Refresh data: include id for deletion
     function refreshData() {
         incomeModel.clear()
         expenseModel.clear()
-        for (var i = 0; i < budgetManager.get_incomes().length; i++) {
-            var item = budgetManager.get_incomes()[i]
-            incomeModel.append({ label: item.label, amount: item.amount })
+        var incomes = budgetManager.get_incomes()
+        for (var i = 0; i < incomes.length; i++) {
+            var item = incomes[i]
+            incomeModel.append({ id: item.id, label: item.label, amount: item.amount, updated_at: item.updated_at })
         }
-        for (var i = 0; i < budgetManager.get_expenses().length; i++) {
-            var item = budgetManager.get_expenses()[i]
-            expenseModel.append({ label: item.label, amount: item.amount })
+        var expenses = budgetManager.get_expenses()
+        for (var i = 0; i < expenses.length; i++) {
+            var item = expenses[i]
+            expenseModel.append({ id: item.id, label: item.label, amount: item.amount, updated_at: item.updated_at })
         }
         incomeSummary.text = "Total revenus : " + budgetManager.get_total_income().toFixed(2) + " €"
         expenseSummary.text = "Total dépenses : " + budgetManager.get_total_expenses().toFixed(2) + " €"
@@ -66,24 +66,10 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        budgetManager.dataChanged.connect(refreshData)
+        if (budgetManager && budgetManager.dataChanged) {
+            budgetManager.dataChanged.connect(refreshData)
+        }
         refreshData()
-        if (incomeModel.count === 0) {
-            budgetManager.add_income("Salaire", 0)
-        }
-        if (expenseModel.count === 0) {
-            budgetManager.add_expense("Loyer", 0)
-        }
-    }
-
-    // Keyboard shortcuts
-    Shortcut {
-        sequence: "Ctrl+N"
-        onActivated: budgetManager.add_income("", 0)
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+N"
-        onActivated: budgetManager.add_expense("", 0)
     }
 
     ColumnLayout {
@@ -91,66 +77,64 @@ ApplicationWindow {
         anchors.margins: 20
         spacing: 16
 
-        // Revenus section
         Label {
             text: "Revenus"
             font.pixelSize: 18
             color: "#CCCCCC"
         }
         ScrollView {
-            Layout.preferredHeight: Math.min(incomeModel.count * 50, 250)
+            Layout.preferredHeight: Math.min(incomeModel.count * 65, 250)
             Layout.fillWidth: true
             ColumnLayout {
-                spacing: 8
+                spacing: 4
                 Repeater {
                     model: incomeModel
-                    delegate: RowLayout {
-                        spacing: 8
-                        opacity: 1
-                        Behavior on opacity {
-                            NumberAnimation { duration: 200 }
-                        }
-                        Rectangle {
-                            width: parent.width
-                            height: 1
-                            color: "#444"
-                        }
-                        TextField {
-                            id: incomeLabelField
-                            text: model.label
-                            placeholderText: "Description"
-                            background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                            color: "#FFFFFF"
-                            placeholderTextColor: "#777"
-                            Layout.preferredWidth: 300
-                            onEditingFinished: {
-                                budgetManager.update_income(index, incomeLabelField.text,
-                                    parseFloat(incomeAmountField.text) || 0)
+                    delegate: ColumnLayout {
+                        spacing: 2
+                        RowLayout {
+                            spacing: 8
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                            Rectangle { width: parent.width; height: 1; color: "#444" }
+                            TextField {
+                                id: incomeLabelField
+                                text: label
+                                placeholderText: "Description"
+                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                color: "#FFFFFF"
+                                Layout.preferredWidth: 300
+                                onEditingFinished: {
+                                    budgetManager.update_income(id, incomeLabelField.text,
+                                        parseFloat(incomeAmountField.text) || 0)
+                                }
+                            }
+                            TextField {
+                                id: incomeAmountField
+                                text: amount.toString()
+                                validator: DoubleValidator { bottom: 0 }
+                                placeholderText: "Montant"
+                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                color: "#FFFFFF"
+                                Layout.preferredWidth: 100
+                                onEditingFinished: {
+                                    budgetManager.update_income(id, incomeLabelField.text,
+                                        parseFloat(incomeAmountField.text) || 0)
+                                }
+                            }
+                            Button {
+                                text: "🗑"
+                                background: Rectangle { color: "transparent" }
+                                onClicked: {
+                                    dialogTitle = "Supprimer ce revenu ?"
+                                    dialogAccepted = function() { budgetManager.delete_income(id) }
+                                    confirmDialog.open()
+                                }
                             }
                         }
-                        TextField {
-                            id: incomeAmountField
-                            text: model.amount.toString()
-                            validator: DoubleValidator { bottom: 0 }
-                            placeholderText: "Montant"
-                            background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                            color: "#FFFFFF"
-                            placeholderTextColor: "#777"
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
-                            Layout.preferredWidth: 100
-                            onEditingFinished: {
-                                budgetManager.update_income(index, incomeLabelField.text,
-                                    parseFloat(incomeAmountField.text) || 0)
-                            }
-                        }
-                        Button {
-                            text: "🗑"
-                            background: Rectangle { color: "transparent" }
-                            onClicked: {
-                                dialogTitle = "Supprimer ce revenu ?"
-                                dialogAccepted = function() { budgetManager.delete_income(index) }
-                                confirmDialog.open()
-                            }
+                        Label {
+                            text: "Mis à jour : " + updated_at
+                            font.pixelSize: 10
+                            color: "#999"
+                            Layout.leftMargin: 12
                         }
                     }
                 }
@@ -163,72 +147,67 @@ ApplicationWindow {
             palette.buttonText: "#FFF"
             background: Rectangle { color: "#444"; radius: 6 }
             Layout.alignment: Qt.AlignLeft
-            contentItem: Text { text: addIncomeButton.text; color: "#FFF" }
             onClicked: budgetManager.add_income("", 0)
         }
 
-        // Dépenses
         Label {
             text: "Dépenses"
             font.pixelSize: 18
             color: "#CCCCCC"
         }
         ScrollView {
-            Layout.preferredHeight: Math.min(expenseModel.count * 50, 250)
+            Layout.preferredHeight: Math.min(expenseModel.count * 65, 250)
             Layout.fillWidth: true
             ColumnLayout {
-                spacing: 8
+                spacing: 4
                 Repeater {
                     model: expenseModel
-                    delegate: RowLayout {
-                        spacing: 8
-                        opacity: 1
-                        Behavior on opacity {
-                            NumberAnimation { duration: 200 }
-                        }
-                        Rectangle {
-                            width: parent.width
-                            height: 1
-                            color: "#444"
-                        }
-                        TextField {
-                            id: expenseLabelField
-                            text: model.label
-                            placeholderText: "Description"
-                            background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                            color: "#FFFFFF"
-                            placeholderTextColor: "#777"
-                            Layout.preferredWidth: 300
-                            onEditingFinished: {
-                                budgetManager.update_expense(index,
-                                    expenseLabelField.text,
-                                    parseFloat(expenseAmountField.text) || 0)
+                    delegate: ColumnLayout {
+                        spacing: 2
+                        RowLayout {
+                            spacing: 8
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                            Rectangle { width: parent.width; height: 1; color: "#444" }
+                            TextField {
+                                id: expenseLabelField
+                                text: label
+                                placeholderText: "Description"
+                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                color: "#FFFFFF"
+                                Layout.preferredWidth: 300
+                                onEditingFinished: {
+                                    budgetManager.update_expense(id, expenseLabelField.text,
+                                        parseFloat(expenseAmountField.text) || 0)
+                                }
+                            }
+                            TextField {
+                                id: expenseAmountField
+                                text: amount.toString()
+                                validator: DoubleValidator { bottom: 0 }
+                                placeholderText: "Montant"
+                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                color: "#FFFFFF"
+                                Layout.preferredWidth: 100
+                                onEditingFinished: {
+                                    budgetManager.update_expense(id, expenseLabelField.text,
+                                        parseFloat(expenseAmountField.text) || 0)
+                                }
+                            }
+                            Button {
+                                text: "🗑"
+                                background: Rectangle { color: "transparent" }
+                                onClicked: {
+                                    dialogTitle = "Supprimer cette dépense ?"
+                                    dialogAccepted = function() { budgetManager.delete_expense(id) }
+                                    confirmDialog.open()
+                                }
                             }
                         }
-                        TextField {
-                            id: expenseAmountField
-                            text: model.amount.toString()
-                            validator: DoubleValidator { bottom: 0 }
-                            placeholderText: "Montant"
-                            background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                            color: "#FFFFFF"
-                            placeholderTextColor: "#777"
-                            inputMethodHints: Qt.ImhFormattedNumbersOnly
-                            Layout.preferredWidth: 100
-                            onEditingFinished: {
-                                budgetManager.update_expense(index,
-                                    expenseLabelField.text,
-                                    parseFloat(expenseAmountField.text) || 0)
-                            }
-                        }
-                        Button {
-                            text: "🗑"
-                            background: Rectangle { color: "transparent" }
-                            onClicked: {
-                                dialogTitle = "Supprimer cette dépense ?"
-                                dialogAccepted = function() { budgetManager.delete_expense(index) }
-                                confirmDialog.open()
-                            }
+                        Label {
+                            text: "Mis à jour : " + updated_at
+                            font.pixelSize: 10
+                            color: "#999"
+                            Layout.leftMargin: 12
                         }
                     }
                 }
@@ -241,7 +220,6 @@ ApplicationWindow {
             palette.buttonText: "#FFF"
             background: Rectangle { color: "#444"; radius: 6 }
             Layout.alignment: Qt.AlignLeft
-            contentItem: Text { text: addExpenseButton.text; color: "#FFF" }
             onClicked: budgetManager.add_expense("", 0)
         }
 
@@ -251,7 +229,6 @@ ApplicationWindow {
             font.bold: true
             palette.buttonText: "#FFF"
             background: Rectangle { color: "#555"; radius: 4 }
-            contentItem: Text { text: resetButton.text; color: "#FFF" }
             onClicked: {
                 dialogTitle = "Tout supprimer ?"
                 dialogAccepted = function() { budgetManager.reset_data() }
@@ -259,12 +236,7 @@ ApplicationWindow {
             }
         }
 
-        Rectangle {
-            width: parent.width
-            height: 2
-            color: "#555"
-        }
-
+        Rectangle { width: parent.width; height: 2; color: "#555" }
         Label {
             id: balanceLabel
             text: "Solde restant : 0.00 €"
