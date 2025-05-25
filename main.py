@@ -1,12 +1,13 @@
 # main.py
-
+import sys
 import os
 os.environ["QT_QUICK_CONTROLS_STYLE"] = "Fusion"
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtQml import QQmlApplicationEngine
-from backend import BudgetManager
-import sys
+from backend.BudgetManager import BudgetManager
+
 
 app = QApplication(sys.argv)
 engine = QQmlApplicationEngine()

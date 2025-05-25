@@ -1,13 +1,13 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
+import QtQuick.Window 2.15
 
 ApplicationWindow {
     visible: true
-    width: 600
-    height: 600
-    title: "Lyra - Budget"
-    color: "#2E2E2E"
+    width: 1000
+    height: 700
+    title: "Lyra - Gestion de budget"
 
     // Data models from backend
     ListModel {
@@ -74,8 +74,8 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 20
-        spacing: 16
+        spacing: 20
+        anchors.margins: 10
 
         Label {
             text: "Revenus"
@@ -89,52 +89,183 @@ ApplicationWindow {
                 spacing: 4
                 Repeater {
                     model: incomeModel
-                    delegate: ColumnLayout {
-                        spacing: 2
-                        RowLayout {
-                            spacing: 8
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Rectangle { width: parent.width; height: 1; color: "#444" }
-                            TextField {
-                                id: incomeLabelField
-                                text: label
-                                placeholderText: "Description"
-                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                                color: "#FFFFFF"
-                                Layout.preferredWidth: 300
-                                onEditingFinished: {
-                                    budgetManager.update_income(id, incomeLabelField.text,
-                                        parseFloat(incomeAmountField.text) || 0)
+                    delegate: MouseArea {
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            selectedIncome = model.label;
+                            selectedCategory = model.category;
+                        }
+                        ColumnLayout {
+                            spacing: 2
+                            RowLayout {
+                                spacing: 8
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                                Rectangle { width: parent.width; height: 1; color: "#444" }
+                                TextField {
+                                    id: incomeLabelField
+                                    text: label
+                                    placeholderText: "Description"
+                                    background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                    color: "#FFFFFF"
+                                    Layout.preferredWidth: 300
+                                    onEditingFinished: {
+                                        budgetManager.update_income(id, incomeLabelField.text,
+                                            parseFloat(incomeAmountField.text) || 0)
+                                    }
+                                }
+                                TextField {
+                                    id: incomeAmountField
+                                    text: amount.toString()
+                                    validator: DoubleValidator { bottom: 0 }
+                                    placeholderText: "Montant"
+                                    background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                    color: "#FFFFFF"
+                                    Layout.preferredWidth: 100
+                                    onEditingFinished: {
+                                        budgetManager.update_income(id, incomeLabelField.text,
+                                            parseFloat(incomeAmountField.text) || 0)
+                                    }
+                                }
+                                Button {
+                                    text: "🗑"
+                                    background: Rectangle { color: "transparent" }
+                                    onClicked: {
+                                        dialogTitle = "Supprimer ce revenu ?"
+                                        dialogAccepted = function() { budgetManager.delete_income(id) }
+                                        confirmDialog.open()
+                                    }
                                 }
                             }
-                            TextField {
-                                id: incomeAmountField
-                                text: amount.toString()
-                                validator: DoubleValidator { bottom: 0 }
-                                placeholderText: "Montant"
-                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                                color: "#FFFFFF"
-                                Layout.preferredWidth: 100
-                                onEditingFinished: {
-                                    budgetManager.update_income(id, incomeLabelField.text,
-                                        parseFloat(incomeAmountField.text) || 0)
-                                }
-                            }
-                            Button {
-                                text: "🗑"
-                                background: Rectangle { color: "transparent" }
-                                onClicked: {
-                                    dialogTitle = "Supprimer ce revenu ?"
-                                    dialogAccepted = function() { budgetManager.delete_income(id) }
-                                    confirmDialog.open()
-                                }
+                            Label {
+                                text: "Mis à jour : " + updated_at
+                                font.pixelSize: 10
+                                color: "#999"
+                                Layout.leftMargin: 12
                             }
                         }
-                        Label {
-                            text: "Mis à jour : " + updated_at
-                            font.pixelSize: 10
-                            color: "#999"
-                            Layout.leftMargin: 12
+                    }
+                }
+            }
+        }
+
+        // Formulaire d'ajout des revenus
+        RowLayout {
+            spacing: 10
+            Layout.margins: 10
+            Layout.fillWidth: true // Ajouté
+
+            TextField {
+                id: amountField
+                placeholderText: "Montant"
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                Layout.preferredWidth: 150
+                Layout.fillWidth: true // Ajouté
+            }
+
+            ComboBox {
+                id: categoryField
+                model: ["Salaire", "Investissement", "Autre"]
+                Layout.preferredWidth: 200
+                Layout.fillWidth: true // Ajouté
+            }
+
+            Button {
+                text: "Ajouter revenu"
+                enabled: amountField.text !== "" && categoryField.currentIndex >= 0
+                onClicked: {
+                    var amount = parseFloat(amountField.text);
+                    if (!isNaN(amount)) {
+                        budgetManager.add_income(categoryField.currentText, amount);
+                        amountField.text = "";
+                        categoryField.currentIndex = -1;
+                    }
+                }
+            }
+        }
+
+        // Liste des dépenses
+        GroupBox {
+            title: "Dépenses"
+            Layout.fillWidth: true
+            Layout.preferredHeight: (parent.height - 100) * 0.45 // Responsive: 45% de la hauteur dispo
+
+            ListView {
+                id: expenseListView
+                anchors.fill: parent
+                model: budgetManager ? budgetManager.expenses : []
+
+                delegate: ItemDelegate {
+                    width: parent.width
+                    property var expense: modelData
+
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 10
+
+                        Text {
+                            text: (expense.amount !== undefined ? expense.amount.toLocaleString(Qt.locale(), 'f', 2) : "0.00")
+                                + " € - "
+                                + (expense.category !== undefined ? expense.category : "")
+                                + " (" + (expense.updated_at !== undefined ? expense.updated_at : "") + ")"
+                            verticalAlignment: Text.AlignVCenter
+                            Layout.fillWidth: true
+                        }
+
+                        Button {
+                            text: "Supprimer"
+                            onClicked: {
+                                var dlg = confirmDialog.createObject(parent);
+                                dlg.openDialog("Supprimer cette dépense ?", function() {
+                                    budgetManager.delete_expense(expense.id);
+                                });
+                            }
+                        }
+                    }
+
+                    onClicked: {
+                        selectedExpense = expense;
+                        selectedCategory = expense.category;
+                    }
+                }
+            }
+        }
+
+        // Formulaire d'ajout des dépenses (toujours visible en bas)
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 60 // Responsive: hauteur fixe raisonnable
+
+            RowLayout {
+                anchors.fill: parent
+                spacing: 10
+                Layout.margins: 10
+                Layout.fillWidth: true
+
+                TextField {
+                    id: expenseAmountField
+                    placeholderText: "Montant dépense"
+                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                    Layout.preferredWidth: 150
+                    Layout.fillWidth: true
+                }
+
+                ComboBox {
+                    id: expenseCategoryField
+                    model: ["Nourriture", "Transport", "Loisirs", "Autre"]
+                    Layout.preferredWidth: 200
+                    Layout.fillWidth: true
+                }
+
+                Button {
+                    text: "Ajouter dépense"
+                    enabled: expenseAmountField.text !== "" && expenseCategoryField.currentIndex >= 0
+                    onClicked: {
+                        var amount = parseFloat(expenseAmountField.text);
+                        if (!isNaN(amount)) {
+                            budgetManager.add_expense(expenseCategoryField.currentText, amount);
+                            expenseAmountField.text = "";
+                            expenseCategoryField.currentIndex = -1;
                         }
                     }
                 }
@@ -234,7 +365,6 @@ ApplicationWindow {
                 dialogAccepted = function() { budgetManager.reset_data() }
                 confirmDialog.open()
             }
-        }
 
         Rectangle { width: parent.width; height: 2; color: "#555" }
         Label {
@@ -246,5 +376,6 @@ ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             Layout.alignment: Qt.AlignHCenter
         }
+    }
     }
 }

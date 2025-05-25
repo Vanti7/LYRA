@@ -31,3 +31,13 @@ Ajouté
 - Ajout de la colonne updated_at pour traquer la dernière modification
 
 - Exposition des méthodes CRUD via PyQt6 et synchronisation QML
+
+## V.0.4.0
+
+Refonte de l'architecture pour permettre l'ajout efficace de features 
+
+## V.0.4.1
+
+- Correction des erreurs QML liées à l’utilisation de `onClicked` hors des composants appropriés
+- Sécurisation des interactions utilisateur dans les listes (sélection, suppression)
+- Nettoyage du code QML pour garantir le chargement sans erreur
