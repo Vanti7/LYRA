@@ -1,4 +1,26 @@
 {
-    "incomes": [],
-    "expenses": []
+    "incomes": [
+        {
+            "label": "",
+            "amount": 0.0
+        },
+        {
+            "label": "",
+            "amount": 0.0
+        },
+        {
+            "label": "",
+            "amount": 0.0
+        },
+        {
+            "label": "",
+            "amount": 0.0
+        }
+    ],
+    "expenses": [
+        {
+            "label": "",
+            "amount": 0.0
+        }
+    ]
 }

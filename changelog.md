@@ -14,3 +14,9 @@
 | Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
 | Saisie revenus et dépenses        | Permet d'ajouter plusieurs lignes de revenus et dépenses avec libellés| feature/multi_income_expenses -> master   | ✅ Terminé    |
 
+## v.0.1.0 [UNRELEASED]
+### Ajouté
+
+| Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
+|-----------------------------------|-----------------------------------------------------------------------|-------------------------------------------|-------------- |
+| Architecture modulaire            | Refonte de l'architecture pour permettre l'ajout efficace de features | refactor/modular-architecture -> master   | ✅ Terminé    |

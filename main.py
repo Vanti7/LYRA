@@ -1,28 +1,24 @@
 # main.py
-
+import sys
 import os
 os.environ["QT_QUICK_CONTROLS_STYLE"] = "Fusion"
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-import sys
-from PyQt6.QtCore import QUrl, QObject, QVariant
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtQml import QQmlApplicationEngine, QQmlContext
-from backend import BudgetManager
 
-if __name__ == "__main__":
-    import ctypes
-    ctypes.windll.shcore.SetProcessDpiAwareness(1)  # Pour Windows DPI
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtQml import QQmlApplicationEngine
+from backend.BudgetManager import BudgetManager
 
-    app = QGuiApplication(sys.argv)
 
-    engine = QQmlApplicationEngine()
+app = QApplication(sys.argv)
+engine = QQmlApplicationEngine()
 
-    manager = BudgetManager()
-    engine.rootContext().setContextProperty("budgetManager", manager)
+budgetManager = BudgetManager()
+engine.rootContext().setContextProperty("budgetManager", budgetManager)
 
-    engine.load(QUrl("ui/main.qml"))
-    if not engine.rootObjects():
-        sys.exit(-1)
+engine.load("ui/main.qml")
 
-    sys.exit(app.exec())
+if not engine.rootObjects():
+    sys.exit(-1)
 
+sys.exit(app.exec())
