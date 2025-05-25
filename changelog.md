@@ -1,6 +1,6 @@
-##CHANGELOG
+## CHANGELOG
 
-###v0.1.0 — Initialisation du projet
+## v0.1.0 — Initialisation du projet
 
 Ajouté
 
@@ -10,7 +10,7 @@ Ajouté
 
 - Interface graphique minimaliste avec QML/PyQt6 (master)
 
-##v0.2.0 — Saisie multiple de revenus et dépenses
+## v0.2.0 — Saisie multiple de revenus et dépenses
 
 Ajouté
 
@@ -20,7 +20,7 @@ Ajouté
 
 - Calcul automatique des totaux et du solde
 
-##v0.3.0 — Migration vers SQLite et cache mémoire
+## v0.3.0 — Migration vers SQLite et cache mémoire
 
 Ajouté
 
@@ -41,3 +41,19 @@ Refonte de l'architecture pour permettre l'ajout efficace de features
 - Correction des erreurs QML liées à l’utilisation de `onClicked` hors des composants appropriés
 - Sécurisation des interactions utilisateur dans les listes (sélection, suppression)
 - Nettoyage du code QML pour garantir le chargement sans erreur
+
+## V.0.5.0
+
+- Ajout de la gestion des catégories (table dédiée, modèle QML, CRUD)
+- Sélection de la catégorie lors de la saisie d’un revenu ou d’une dépense
+- Catégories par défaut ajoutées automatiquement à l’initialisation
+
+## V.0.5.1
+
+- Intégration complète du modèle de dépenses (affichage, ajout, synchronisation QML)
+- Ajout du formulaire QML pour la saisie des dépenses avec sélection de catégorie
+
+## V.0.5.2
+
+- Intégration complète du modèle de revenus (affichage, ajout, synchronisation QML)
+- Ajout du formulaire QML pour la saisie des revenus avec sélection de catégorie
