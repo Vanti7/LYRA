@@ -1,22 +1,37 @@
-## v.0.0.1 [UNRELEASED]
-### Ajouté
+##CHANGELOG
 
-| Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
-|-----------------------------------|------------------------------------------------                       |------------------                         |-------------- |
-| Saisie salaire et charges         | Permet de saisir salaire et charges                                   | master                                    | ✅ Terminé    |
-| Sauvegarde des données            | Sauvegarde locale dans `data.json`                                    | master                                    | ✅ Terminé    |
-| Interface graphique QML/PyQt6     | Interface minimaliste moderne                                         | master                                    | ✅ Terminé    |
+###v0.1.0 — Initialisation du projet
 
-    - Préparation futures implémentations
+Ajouté
 
-## V.0.0.2 [UNRELEASED]
-### Ajouté
-| Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
-| Saisie revenus et dépenses        | Permet d'ajouter plusieurs lignes de revenus et dépenses avec libellés| feature/multi_income_expenses -> master   | ✅ Terminé    |
+- Saisie salaire et charges (master)
 
-## v.0.1.0 [UNRELEASED]
-### Ajouté
+- Sauvegarde locale dans data.json (master)
 
-| Fonctionnalité                    | Description                                                           | Branche                                   | Statut        |
-|-----------------------------------|-----------------------------------------------------------------------|-------------------------------------------|-------------- |
-| Architecture modulaire            | Refonte de l'architecture pour permettre l'ajout efficace de features | refactor/modular-architecture -> master   | ✅ Terminé    |
+- Interface graphique minimaliste avec QML/PyQt6 (master)
+
+##v0.2.0 — Saisie multiple de revenus et dépenses
+
+Ajouté
+
+- Ajout de plusieurs lignes de revenus et dépenses avec libellés explicites (feature/multi_income_expenses)
+
+- Boutons dynamiques d’ajout et de suppression, dialogues de confirmation
+
+- Calcul automatique des totaux et du solde
+
+##v0.3.0 — Migration vers SQLite et cache mémoire
+
+Ajouté
+
+- Migration de la persistance de data.json vers SQLite (feature/sqlite)
+
+- Cache mémoire pour limiter les accès disque
+
+- Ajout de la colonne updated_at pour traquer la dernière modification
+
+- Exposition des méthodes CRUD via PyQt6 et synchronisation QML
+
+## V.0.4.0
+
+Refonte de l'architecture pour permettre l'ajout efficace de features 
