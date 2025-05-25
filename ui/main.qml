@@ -9,11 +9,6 @@ ApplicationWindow {
     height: 700
     title: "Lyra - Gestion de budget"
 
-<<<<<<< HEAD
-    property string selectedCategory: ""
-    property var selectedIncome: null
-    property var selectedExpense: null
-=======
     // Data models from backend
     ListModel {
         id: incomeModel
@@ -76,62 +71,12 @@ ApplicationWindow {
         }
         refreshData()
     }
->>>>>>> 69ee974f09efecdc7c4c30b8fae066c9a7207546
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 20
         anchors.margins: 10
 
-<<<<<<< HEAD
-        // Affiche un message si budgetManager n'est pas disponible
-        Item {
-            visible: !budgetManager
-            Layout.fillWidth: true
-            Layout.preferredHeight: 40
-
-            Label {
-                text: "Erreur : budgetManager n'est pas disponible. Vérifiez l'exposition côté Python."
-                color: "red"
-                font.bold: true
-                anchors.centerIn: parent
-            }
-        }
-
-        // Liste des revenus
-        GroupBox {
-            title: "Revenus"
-            Layout.fillWidth: true
-            Layout.preferredHeight: (parent.height - 100) * 0.45 // Responsive: 45% de la hauteur dispo
-
-            ListView {
-                id: incomeListView
-                anchors.fill: parent
-                model: budgetManager ? budgetManager.incomes : []
-
-                delegate: ItemDelegate {
-                    width: parent.width
-                    property var income: modelData
-
-                    RowLayout {
-                        anchors.fill: parent
-                        spacing: 10
-
-                        Text {
-                            text: income.amount.toLocaleString(Qt.locale(), 'f', 2) + " € - " + income.category + " (" + income.updated_at + ")"
-                            verticalAlignment: Text.AlignVCenter
-                            Layout.fillWidth: true
-                        }
-
-                        Button {
-                            text: "Supprimer"
-                            onClicked: {
-                                var dlg = confirmDialog.createObject(parent);
-                                dlg.openDialog("Supprimer ce revenu ?", function() {
-                                    budgetManager.delete_income(income.id);
-                                });
-                            }
-=======
         Label {
             text: "Revenus"
             font.pixelSize: 18
@@ -144,59 +89,61 @@ ApplicationWindow {
                 spacing: 4
                 Repeater {
                     model: incomeModel
-                    delegate: ColumnLayout {
-                        spacing: 2
-                        RowLayout {
-                            spacing: 8
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
-                            Rectangle { width: parent.width; height: 1; color: "#444" }
-                            TextField {
-                                id: incomeLabelField
-                                text: label
-                                placeholderText: "Description"
-                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                                color: "#FFFFFF"
-                                Layout.preferredWidth: 300
-                                onEditingFinished: {
-                                    budgetManager.update_income(id, incomeLabelField.text,
-                                        parseFloat(incomeAmountField.text) || 0)
+                    delegate: MouseArea {
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            selectedIncome = model.label;
+                            selectedCategory = model.category;
+                        }
+                        ColumnLayout {
+                            spacing: 2
+                            RowLayout {
+                                spacing: 8
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                                Rectangle { width: parent.width; height: 1; color: "#444" }
+                                TextField {
+                                    id: incomeLabelField
+                                    text: label
+                                    placeholderText: "Description"
+                                    background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                    color: "#FFFFFF"
+                                    Layout.preferredWidth: 300
+                                    onEditingFinished: {
+                                        budgetManager.update_income(id, incomeLabelField.text,
+                                            parseFloat(incomeAmountField.text) || 0)
+                                    }
+                                }
+                                TextField {
+                                    id: incomeAmountField
+                                    text: amount.toString()
+                                    validator: DoubleValidator { bottom: 0 }
+                                    placeholderText: "Montant"
+                                    background: Rectangle { color: "#3A3A3A"; radius: 4 }
+                                    color: "#FFFFFF"
+                                    Layout.preferredWidth: 100
+                                    onEditingFinished: {
+                                        budgetManager.update_income(id, incomeLabelField.text,
+                                            parseFloat(incomeAmountField.text) || 0)
+                                    }
+                                }
+                                Button {
+                                    text: "🗑"
+                                    background: Rectangle { color: "transparent" }
+                                    onClicked: {
+                                        dialogTitle = "Supprimer ce revenu ?"
+                                        dialogAccepted = function() { budgetManager.delete_income(id) }
+                                        confirmDialog.open()
+                                    }
                                 }
                             }
-                            TextField {
-                                id: incomeAmountField
-                                text: amount.toString()
-                                validator: DoubleValidator { bottom: 0 }
-                                placeholderText: "Montant"
-                                background: Rectangle { color: "#3A3A3A"; radius: 4 }
-                                color: "#FFFFFF"
-                                Layout.preferredWidth: 100
-                                onEditingFinished: {
-                                    budgetManager.update_income(id, incomeLabelField.text,
-                                        parseFloat(incomeAmountField.text) || 0)
-                                }
-                            }
-                            Button {
-                                text: "🗑"
-                                background: Rectangle { color: "transparent" }
-                                onClicked: {
-                                    dialogTitle = "Supprimer ce revenu ?"
-                                    dialogAccepted = function() { budgetManager.delete_income(id) }
-                                    confirmDialog.open()
-                                }
+                            Label {
+                                text: "Mis à jour : " + updated_at
+                                font.pixelSize: 10
+                                color: "#999"
+                                Layout.leftMargin: 12
                             }
                         }
-                        Label {
-                            text: "Mis à jour : " + updated_at
-                            font.pixelSize: 10
-                            color: "#999"
-                            Layout.leftMargin: 12
->>>>>>> 69ee974f09efecdc7c4c30b8fae066c9a7207546
-                        }
-                    }
-
-                    onClicked: {
-                        selectedIncome = income;
-                        selectedCategory = income.category;
                     }
                 }
             }
@@ -324,31 +271,6 @@ ApplicationWindow {
                 }
             }
         }
-<<<<<<< HEAD
-    }
-
-    // Boîte de dialogue de confirmation
-    Component {
-        id: confirmDialog
-
-        Dialog {
-            id: dialog
-            property var onConfirmAction: null
-            property string message: "" // Toujours initialisé
-            title: "Confirmation"
-            standardButtons: Dialog.Yes | Dialog.No
-            modal: true
-
-            contentItem: ColumnLayout {
-                Label {
-                    text: dialog.message || ""
-                    wrapMode: Text.WordWrap
-                }
-            }
-
-            onAccepted: {
-                if (onConfirmAction) onConfirmAction();
-=======
         Button {
             id: addIncomeButton
             text: "+ Ajouter un revenu"
@@ -442,16 +364,8 @@ ApplicationWindow {
                 dialogTitle = "Tout supprimer ?"
                 dialogAccepted = function() { budgetManager.reset_data() }
                 confirmDialog.open()
->>>>>>> 69ee974f09efecdc7c4c30b8fae066c9a7207546
             }
 
-<<<<<<< HEAD
-            function openDialog(message, onConfirm) { // Renommé ici
-                dialog.message = message || "";
-                dialog.onConfirmAction = onConfirm;
-                dialog.open();
-            }
-=======
         Rectangle { width: parent.width; height: 2; color: "#555" }
         Label {
             id: balanceLabel
@@ -461,7 +375,7 @@ ApplicationWindow {
             color: "#FFFFFF"
             horizontalAlignment: Text.AlignHCenter
             Layout.alignment: Qt.AlignHCenter
->>>>>>> 69ee974f09efecdc7c4c30b8fae066c9a7207546
         }
+    }
     }
 }
