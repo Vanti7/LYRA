@@ -57,3 +57,13 @@ Refonte de l'architecture pour permettre l'ajout efficace de features
 
 - Intégration complète du modèle de revenus (affichage, ajout, synchronisation QML)
 - Ajout du formulaire QML pour la saisie des revenus avec sélection de catégorie
+
+## V.0.5.3
+
+- Ajout des fonctions de suppression et modification de catégorie (backend)
+
+## V.0.5.4
+
+- Ajout d'une interface QML pour la gestion des catégories (ajout, modification, suppression)
+- Synchronisation en temps réel des catégories entre l'interface et la base de données
+- Amélioration de l'expérience utilisateur pour la gestion des catégories

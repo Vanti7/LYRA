@@ -3,6 +3,7 @@ from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, pyqtProperty, QVariant
 from backend.db import get_connection, init_db
 from backend.models.income import Income
 from backend.models.expense import Expense
+from backend.categories import add_category, update_category, delete_category
 
 class BudgetManager(QObject):
     dataChanged = pyqtSignal()
@@ -94,3 +95,15 @@ class BudgetManager(QObject):
     @pyqtProperty(QVariant, notify=dataChanged)
     def expenses(self):
         return self._expenses
+
+    @pyqtSlot(str, str)
+    def add_category(self, name, type_):
+        add_category(name, type_)
+
+    @pyqtSlot(int, str, str)
+    def update_category(self, category_id, new_name, new_type):
+        update_category(category_id, new_name, new_type)
+
+    @pyqtSlot(int)
+    def delete_category(self, category_id):
+        delete_category(category_id)

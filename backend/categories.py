@@ -57,4 +57,21 @@ def get_categories(type_=None):
     conn.close()
     return categories
 
-# À compléter : fonctions pour supprimer/modifier une catégorie si besoin
+def delete_category(category_id):
+    """Supprime une catégorie par son id."""
+    conn = get_connection()
+    c = conn.cursor()
+    c.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+    conn.commit()
+    conn.close()
+
+def update_category(category_id, new_name, new_type):
+    """Modifie le nom et/ou le type d'une catégorie existante."""
+    conn = get_connection()
+    c = conn.cursor()
+    c.execute(
+        "UPDATE categories SET name = ?, type = ? WHERE id = ?",
+        (new_name, new_type, category_id)
+    )
+    conn.commit()
+    conn.close()
