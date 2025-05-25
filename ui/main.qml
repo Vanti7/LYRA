@@ -4,10 +4,11 @@ import QtQuick.Layouts 1.15
 import QtQuick.Window 2.15
 
 ApplicationWindow {
+
     visible: true
     width: 1000
     height: 700
-    title: "Lyra - Gestion de budget"
+   title: "Lyra - Gestion de budget"
 
     // Data models from backend
     ListModel {
@@ -153,32 +154,46 @@ ApplicationWindow {
         RowLayout {
             spacing: 10
             Layout.margins: 10
-            Layout.fillWidth: true // Ajouté
+            Layout.fillWidth: true
 
             TextField {
-                id: amountField
+                id: incomeLabelField
+                placeholderText: "Libellé"
+                Layout.preferredWidth: 150
+                Layout.fillWidth: true
+            }
+
+            TextField {
+                id: incomeAmountField
                 placeholderText: "Montant"
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                 Layout.preferredWidth: 150
-                Layout.fillWidth: true // Ajouté
+                Layout.fillWidth: true
             }
 
             ComboBox {
-                id: categoryField
-                model: ["Salaire", "Investissement", "Autre"]
+                id: incomeCategoryField
+                model: CategoryIncome_model // Exposé par le backend Python
+                textRole: "name"
+                valueRole: "id"
                 Layout.preferredWidth: 200
-                Layout.fillWidth: true // Ajouté
+                Layout.fillWidth: true
             }
 
             Button {
                 text: "Ajouter revenu"
-                enabled: amountField.text !== "" && categoryField.currentIndex >= 0
+                enabled: incomeLabelField.text !== "" && incomeAmountField.text !== "" && incomeCategoryField.currentIndex >= 0
                 onClicked: {
-                    var amount = parseFloat(amountField.text);
+                    var amount = parseFloat(incomeAmountField.text);
                     if (!isNaN(amount)) {
-                        budgetManager.add_income(categoryField.currentText, amount);
-                        amountField.text = "";
-                        categoryField.currentIndex = -1;
+                        budgetManager.add_income(
+                            incomeLabelField.text,
+                            amount,
+                            incomeCategoryField.currentText
+                        );
+                        incomeLabelField.text = "";
+                        incomeAmountField.text = "";
+                        incomeCategoryField.currentIndex = -1;
                     }
                 }
             }
@@ -231,42 +246,50 @@ ApplicationWindow {
             }
         }
 
-        // Formulaire d'ajout des dépenses (toujours visible en bas)
-        Item {
+        // Formulaire d'ajout des dépenses
+        RowLayout {
+            spacing: 10
+            Layout.margins: 10
             Layout.fillWidth: true
-            Layout.preferredHeight: 60 // Responsive: hauteur fixe raisonnable
 
-            RowLayout {
-                anchors.fill: parent
-                spacing: 10
-                Layout.margins: 10
+            TextField {
+                id: expenseLabelField
+                placeholderText: "Libellé"
+                Layout.preferredWidth: 150
                 Layout.fillWidth: true
+            }
 
-                TextField {
-                    id: expenseAmountField
-                    placeholderText: "Montant dépense"
-                    inputMethodHints: Qt.ImhFormattedNumbersOnly
-                    Layout.preferredWidth: 150
-                    Layout.fillWidth: true
-                }
+            TextField {
+                id: expenseAmountField
+                placeholderText: "Montant dépense"
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                Layout.preferredWidth: 150
+                Layout.fillWidth: true
+            }
 
-                ComboBox {
-                    id: expenseCategoryField
-                    model: ["Nourriture", "Transport", "Loisirs", "Autre"]
-                    Layout.preferredWidth: 200
-                    Layout.fillWidth: true
-                }
+            ComboBox {
+                id: expenseCategoryField
+                model: CategoryExpense_model // Exposé par le backend Python
+                textRole: "name"
+                valueRole: "id"
+                Layout.preferredWidth: 200
+                Layout.fillWidth: true
+            }
 
-                Button {
-                    text: "Ajouter dépense"
-                    enabled: expenseAmountField.text !== "" && expenseCategoryField.currentIndex >= 0
-                    onClicked: {
-                        var amount = parseFloat(expenseAmountField.text);
-                        if (!isNaN(amount)) {
-                            budgetManager.add_expense(expenseCategoryField.currentText, amount);
-                            expenseAmountField.text = "";
-                            expenseCategoryField.currentIndex = -1;
-                        }
+            Button {
+                text: "Ajouter dépense"
+                enabled: expenseLabelField.text !== "" && expenseAmountField.text !== "" && expenseCategoryField.currentIndex >= 0
+                onClicked: {
+                    var amount = parseFloat(expenseAmountField.text);
+                    if (!isNaN(amount)) {
+                        budgetManager.add_expense(
+                            expenseLabelField.text,
+                            amount,
+                            expenseCategoryField.currentText
+                        );
+                        expenseLabelField.text = "";
+                        expenseAmountField.text = "";
+                        expenseCategoryField.currentIndex = -1;
                     }
                 }
             }
@@ -365,6 +388,7 @@ ApplicationWindow {
                 dialogAccepted = function() { budgetManager.reset_data() }
                 confirmDialog.open()
             }
+        }    
 
         Rectangle { width: parent.width; height: 2; color: "#555" }
         Label {
@@ -377,5 +401,4 @@ ApplicationWindow {
             Layout.alignment: Qt.AlignHCenter
         }
     }
-    }
-}
+}   
