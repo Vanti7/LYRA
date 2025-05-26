@@ -75,3 +75,4 @@ def update_category(category_id, new_name, new_type):
     )
     conn.commit()
     conn.close()
+

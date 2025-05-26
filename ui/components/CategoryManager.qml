@@ -1,12 +1,19 @@
 import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick.Controls 6.5
 
 Column {
+    id: categoryManagerRoot
+    property var model
+    property string title: "Gestion des catégories"
+    property var categoryExpense_model
+    property var categoryIncome_model
+    property var budgetManager
+
     spacing: 16
     width: parent ? parent.width : 400
 
-    Label {
-        text: qsTr("Gestion des catégories")
+    Text {
+        text: categoryManagerRoot.title
         font.bold: true
         font.pixelSize: 18
     }
@@ -15,38 +22,14 @@ Column {
         id: categoryList
         width: parent.width
         height: 300
-        model: CategoryExpense_model // ou CategoryIncome_model selon le contexte
-        delegate: Row {
-            spacing: 8
-            TextField {
-                id: nameField
-                text: model.name
-                width: 120
-                onEditingFinished: {
-                    if (nameField.text !== model.name) {
-                        budgetManager.update_category(model.id, nameField.text, model.type)
-                        CategoryExpense_model.refresh()
-                    }
-                }
-            }
-            ComboBox {
-                id: typeCombo
-                width: 100
-                model: ["depense", "revenu"]
-                currentIndex: model.type === "depense" ? 0 : 1
-                onCurrentIndexChanged: {
-                    if (typeCombo.currentText !== model.type) {
-                        budgetManager.update_category(model.id, nameField.text, typeCombo.currentText)
-                        CategoryExpense_model.refresh()
-                    }
-                }
-            }
-            Button {
-                text: qsTr("Supprimer")
-                onClicked: {
-                    budgetManager.delete_category(model.id)
-                    CategoryExpense_model.refresh()
-                }
+        model: model
+        delegate: Text {
+            required property var modelData
+            property string categoryName: modelData.name
+            property string categoryType: modelData.type
+            text: categoryName + " (" + categoryType + ")"
+            Component.onCompleted: {
+                console.log("name:", categoryName, "type:", categoryType)
             }
         }
     }
@@ -68,10 +51,15 @@ Column {
             text: qsTr("Ajouter")
             enabled: newCategoryName.text.length > 0
             onClicked: {
-                budgetManager.add_category(newCategoryName.text, newCategoryType.currentText)
+                categoryManagerRoot.budgetManager.add_category(newCategoryName.text, newCategoryType.currentText)
+                categoryManagerRoot.budgetManager.add_category(newCategoryName.text, newCategoryType.currentText)
                 newCategoryName.text = ""
-                CategoryExpense_model.refresh()
-                CategoryIncome_model.refresh()
+                if (typeof categoryManagerRoot.CategoryExpense_model !== "undefined") {
+                    categoryManagerRoot.CategoryExpense_model.refresh()
+                }
+                if (typeof categoryManagerRoot.CategoryIncome_model !== "undefined") {
+                    categoryManagerRoot.CategoryIncome_model.refresh()
+                }
             }
         }
     }

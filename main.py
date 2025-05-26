@@ -20,9 +20,9 @@ engine.rootContext().setContextProperty("budgetManager", budgetManager)
 create_categories_table()
 
 categoryIncomeModel = CategoryModel(type_="revenu")
-categoryExpenseModel = CategoryModel(type_="depense")
-
 engine.rootContext().setContextProperty("CategoryIncome_model", categoryIncomeModel)
+
+categoryExpenseModel = CategoryModel(type_="depense")
 engine.rootContext().setContextProperty("CategoryExpense_model", categoryExpenseModel)
 
 engine.load("ui/main.qml")

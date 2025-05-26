@@ -67,3 +67,13 @@ Refonte de l'architecture pour permettre l'ajout efficace de features
 - Ajout d'une interface QML pour la gestion des catégories (ajout, modification, suppression)
 - Synchronisation en temps réel des catégories entre l'interface et la base de données
 - Amélioration de l'expérience utilisateur pour la gestion des catégories
+
+## V.0.5.5
+
+Correctif & améliorations
+
+- Correction de l’exposition de la méthode `refresh()` du modèle de catégories pour la rendre accessible depuis QML
+- Correction des propriétés dynamiques dans `CategoryManager.qml` pour permettre le passage du modèle en propriété
+- Correction des boucles infinies lors de l’édition des catégories (utilisation de propriétés locales dans les delegates)
+- Séparation claire de la gestion des catégories dans un onglet dédié
+- Amélioration de la robustesse de la synchronisation QML/Python pour les catégories

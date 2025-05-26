@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant
+from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant, pyqtSlot
 from ..categories import get_categories
 
 class CategoryModel(QAbstractListModel):
@@ -41,8 +41,14 @@ class CategoryModel(QAbstractListModel):
             self.TYPE_ROLE: b"type",
         }
 
+    def rowCount(self, parent=QModelIndex()):
+        print("rowCount called, nb:", len(self._categories))
+        return len(self._categories)
+
+    @pyqtSlot()
     def refresh(self):
         """Rafraîchit la liste des catégories depuis la base."""
         self.beginResetModel()
         self._categories = self._fetch_categories()
         self.endResetModel()
+
