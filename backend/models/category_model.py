@@ -52,3 +52,27 @@ class CategoryModel(QAbstractListModel):
         self._categories = self._fetch_categories()
         self.endResetModel()
 
+    @pyqtSlot(str)
+    def add(self, name):
+        """Ajoute une nouvelle catégorie."""
+        from ..categories import add_category
+        try:
+            add_category(name, self._type)
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de l'ajout de la catégorie : {e}")
+            return False
+
+    @pyqtSlot(int)
+    def delete(self, category_id):
+        """Supprime une catégorie par son ID."""
+        from ..categories import delete_category
+        try:
+            delete_category(category_id)
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de la suppression de la catégorie : {e}")
+            return False
+

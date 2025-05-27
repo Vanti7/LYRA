@@ -45,6 +45,14 @@ def add_category(name, type_):
     conn.commit()
     conn.close()
 
+def delete_category(category_id):
+    """Supprime une catégorie par son ID."""
+    conn = get_connection()
+    c = conn.cursor()
+    c.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+    conn.commit()
+    conn.close()
+
 def get_categories(type_=None):
     """Récupère la liste des catégories, filtrées par type si précisé."""
     conn = get_connection()
@@ -56,14 +64,6 @@ def get_categories(type_=None):
     categories = c.fetchall()
     conn.close()
     return categories
-
-def delete_category(category_id):
-    """Supprime une catégorie par son id."""
-    conn = get_connection()
-    c = conn.cursor()
-    c.execute("DELETE FROM categories WHERE id = ?", (category_id,))
-    conn.commit()
-    conn.close()
 
 def update_category(category_id, new_name, new_type):
     """Modifie le nom et/ou le type d'une catégorie existante."""

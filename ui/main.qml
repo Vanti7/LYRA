@@ -5,6 +5,7 @@ import QtQuick.Window 2.15
 import "components"
 
 ApplicationWindow {
+    id: root
     visible: true
     width: 1000
     height: 700
@@ -84,34 +85,26 @@ ApplicationWindow {
             }
             // Catégories
             Item {
-                RowLayout {
+                id: categoriesTab
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                
+                CategoryManager {
                     anchors.fill: parent
-                    spacing: 32
-
-                    // Catégories Dépenses
-                    CategoryManager {
-                        model: CategoryExpense_model
-                        title: "Catégories Dépenses"
-                    }
-
-                    // Catégories Revenus
-                    CategoryManager {
-                        model: CategoryIncome_model
-                        title: "Catégories Revenus"
-                    }
+                    anchors.margins: 16
                 }
             }
         }
     }
 
-    // Dialog de confirmation réutilisable
+    // Dialogs de confirmation réutilisable
     Dialogs {
         id: confirmDialog
         property string dialogTitle: ""
         property var dialogAccepted: function() {}
         title: dialogTitle
         onAccepted: {
-            // code ici
+            if (dialogAccepted) dialogAccepted()
         }
     }
 }
