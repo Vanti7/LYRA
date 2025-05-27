@@ -1,77 +1,163 @@
 import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick.Controls 6.5
+import QtQuick.Layouts 1.15
 
-Column {
-    spacing: 16
-    width: parent ? parent.width : 400
+Item {
+    id: categoryManagerRoot
+    
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 16
 
-    Label {
-        text: qsTr("Gestion des catégories")
-        font.bold: true
-        font.pixelSize: 18
-    }
+        Text {
+            text: qsTr("Gestion des catégories")
+            font.bold: true
+            font.pixelSize: 20
+            Layout.alignment: Qt.AlignHCenter
+        }
 
-    ListView {
-        id: categoryList
-        width: parent.width
-        height: 300
-        model: CategoryExpense_model // ou CategoryIncome_model selon le contexte
-        delegate: Row {
-            spacing: 8
-            TextField {
-                id: nameField
-                text: model.name
-                width: 120
-                onEditingFinished: {
-                    if (nameField.text !== model.name) {
-                        budgetManager.update_category(model.id, nameField.text, model.type)
-                        CategoryExpense_model.refresh()
+        // Conteneur des deux listes
+        RowLayout {
+            spacing: 32
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            // Catégories de dépenses
+            Pane {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Dépenses")
+                        font.bold: true
+                        font.pixelSize: 16
+                    }
+
+                    ListView {
+                        id: expenseList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        model: CategoryExpense_model
+                        spacing: 4
+                        clip: true
+
+                        delegate: ItemDelegate {
+                            required property string name
+                            required property int id
+                            width: parent.width
+                            contentItem: RowLayout {
+                                Label {
+                                    text: name
+                                    Layout.fillWidth: true
+                                }
+                                Button {
+                                    text: "✕"
+                                    implicitWidth: 30
+                                    onClicked: CategoryExpense_model.delete(id)
+                                }
+                            }
+                        }
                     }
                 }
             }
-            ComboBox {
-                id: typeCombo
-                width: 100
-                model: ["depense", "revenu"]
-                currentIndex: model.type === "depense" ? 0 : 1
-                onCurrentIndexChanged: {
-                    if (typeCombo.currentText !== model.type) {
-                        budgetManager.update_category(model.id, nameField.text, typeCombo.currentText)
-                        CategoryExpense_model.refresh()
+
+            // Séparateur vertical
+            Rectangle {
+                Layout.fillHeight: true
+                implicitWidth: 1
+                color: "#20000000"
+            }
+
+            // Catégories de revenus
+            Pane {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Revenus")
+                        font.bold: true
+                        font.pixelSize: 16
+                    }
+
+                    ListView {
+                        id: incomeList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        model: CategoryIncome_model
+                        spacing: 4
+                        clip: true
+
+                        delegate: ItemDelegate {
+                            required property string name
+                            required property int id
+                            width: parent.width
+                            contentItem: RowLayout {
+                                Label {
+                                    text: name
+                                    Layout.fillWidth: true
+                                }
+                                Button {
+                                    text: "✕"
+                                    implicitWidth: 30
+                                    onClicked: CategoryIncome_model.delete(id)
+                                }
+                            }
+                        }
                     }
                 }
             }
-            Button {
-                text: qsTr("Supprimer")
-                onClicked: {
-                    budgetManager.delete_category(model.id)
-                    CategoryExpense_model.refresh()
-                }
-            }
         }
-    }
 
-    // Ajout d'une nouvelle catégorie
-    Row {
-        spacing: 8
-        TextField {
-            id: newCategoryName
-            placeholderText: qsTr("Nouvelle catégorie")
-            width: 120
-        }
-        ComboBox {
-            id: newCategoryType
-            width: 100
-            model: ["depense", "revenu"]
-        }
-        Button {
-            text: qsTr("Ajouter")
-            enabled: newCategoryName.text.length > 0
-            onClicked: {
-                budgetManager.add_category(newCategoryName.text, newCategoryType.currentText)
-                newCategoryName.text = ""
-                CategoryExpense_model.refresh()
-                CategoryIncome_model.refresh()
+        // Formulaire unique d'ajout de catégorie
+        Pane {
+            Layout.fillWidth: true
+            Layout.margins: 8
+
+            RowLayout {
+                width: parent.width
+                spacing: 8
+
+                TextField {
+                    id: newCategoryName
+                    placeholderText: qsTr("Nouvelle catégorie")
+                    Layout.fillWidth: true
+                    onAccepted: addButton.clicked()
+                }
+
+                ComboBox {
+                    id: categoryType
+                    model: [
+                        {text: qsTr("Dépense"), value: "depense"},
+                        {text: qsTr("Revenu"), value: "revenu"}
+                    ]
+                    textRole: "text"
+                    valueRole: "value"
+                    implicitWidth: 120
+                }
+
+                Button {
+                    id: addButton
+                    text: qsTr("Ajouter")
+                    enabled: newCategoryName.text.trim() !== ""
+                    onClicked: {
+                        if (newCategoryName.text.trim() !== "") {
+                            if (categoryType.currentValue === "depense") {
+                                CategoryExpense_model.add(newCategoryName.text.trim())
+                            } else {
+                                CategoryIncome_model.add(newCategoryName.text.trim())
+                            }
+                            newCategoryName.text = ""
+                        }
+                    }
+                }
             }
         }
     }

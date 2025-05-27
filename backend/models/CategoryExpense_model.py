@@ -1,6 +1,5 @@
 from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant
 from backend.db import get_connection
-from ..categories import get_categories
 
 class CategoryExpenseModel(QAbstractListModel):
     """

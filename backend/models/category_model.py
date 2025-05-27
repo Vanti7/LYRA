@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant
+from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant, pyqtSlot
 from ..categories import get_categories
 
 class CategoryModel(QAbstractListModel):
@@ -41,8 +41,38 @@ class CategoryModel(QAbstractListModel):
             self.TYPE_ROLE: b"type",
         }
 
+    def rowCount(self, parent=QModelIndex()):
+        print("rowCount called, nb:", len(self._categories))
+        return len(self._categories)
+
+    @pyqtSlot()
     def refresh(self):
         """Rafraîchit la liste des catégories depuis la base."""
         self.beginResetModel()
         self._categories = self._fetch_categories()
         self.endResetModel()
+
+    @pyqtSlot(str)
+    def add(self, name):
+        """Ajoute une nouvelle catégorie."""
+        from ..categories import add_category
+        try:
+            add_category(name, self._type)
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de l'ajout de la catégorie : {e}")
+            return False
+
+    @pyqtSlot(int)
+    def delete(self, category_id):
+        """Supprime une catégorie par son ID."""
+        from ..categories import delete_category
+        try:
+            delete_category(category_id)
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de la suppression de la catégorie : {e}")
+            return False
+
