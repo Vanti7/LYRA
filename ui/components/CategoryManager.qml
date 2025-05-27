@@ -4,7 +4,7 @@ import QtQuick.Layouts 1.15
 
 Item {
     id: categoryManagerRoot
-    
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 16
@@ -41,7 +41,7 @@ Item {
                         id: expenseList
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        model: CategoryExpense_model
+                        model: applicationData.categoryExpenseModel
                         spacing: 4
                         clip: true
 
@@ -57,7 +57,7 @@ Item {
                                 Button {
                                     text: "✕"
                                     implicitWidth: 30
-                                    onClicked: CategoryExpense_model.delete(id)
+                                    onClicked: applicationData.categoryExpenseModel.delete(id)
                                 }
                             }
                         }
@@ -91,7 +91,7 @@ Item {
                         id: incomeList
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        model: CategoryIncome_model
+                        model: applicationData.categoryIncomeModel
                         spacing: 4
                         clip: true
 
@@ -107,7 +107,7 @@ Item {
                                 Button {
                                     text: "✕"
                                     implicitWidth: 30
-                                    onClicked: CategoryIncome_model.delete(id)
+                                    onClicked: applicationData.categoryIncomeModel.delete(id)
                                 }
                             }
                         }
@@ -150,9 +150,9 @@ Item {
                     onClicked: {
                         if (newCategoryName.text.trim() !== "") {
                             if (categoryType.currentValue === "depense") {
-                                CategoryExpense_model.add(newCategoryName.text.trim())
+                                applicationData.categoryExpenseModel.add(newCategoryName.text.trim())
                             } else {
-                                CategoryIncome_model.add(newCategoryName.text.trim())
+                                applicationData.categoryIncomeModel.add(newCategoryName.text.trim())
                             }
                             newCategoryName.text = ""
                         }

@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant, pyqtSlot
+from PyQt6.QtCore import QAbstractListModel, Qt, QModelIndex, QVariant, pyqtSlot, pyqtSignal
 from ..categories import get_categories
 
 class CategoryModel(QAbstractListModel):
@@ -8,6 +8,8 @@ class CategoryModel(QAbstractListModel):
     ID_ROLE = Qt.ItemDataRole.UserRole + 1
     NAME_ROLE = Qt.ItemDataRole.UserRole + 2
     TYPE_ROLE = Qt.ItemDataRole.UserRole + 3
+
+    dataChanged = pyqtSignal()
 
     def __init__(self, type_=None, parent=None):
         super().__init__(parent)
@@ -41,16 +43,13 @@ class CategoryModel(QAbstractListModel):
             self.TYPE_ROLE: b"type",
         }
 
-    def rowCount(self, parent=QModelIndex()):
-        print("rowCount called, nb:", len(self._categories))
-        return len(self._categories)
-
     @pyqtSlot()
     def refresh(self):
         """Rafraîchit la liste des catégories depuis la base."""
         self.beginResetModel()
         self._categories = self._fetch_categories()
         self.endResetModel()
+        self.dataChanged.emit()
 
     @pyqtSlot(str)
     def add(self, name):

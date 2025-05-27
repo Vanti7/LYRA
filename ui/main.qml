@@ -1,110 +1,211 @@
-import QtQuick 2.15
-import QtQuick.Controls 6.5
-import QtQuick.Layouts 1.15
-import QtQuick.Window 2.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Window
+import QtCharts
 import "components"
 
 ApplicationWindow {
     id: root
     visible: true
-    width: 1000
-    height: 700
+    width: 1400
+    height: 800
+    title: "Lyra - Gestion de budget"
 
-    property int currentTab: 0
+    // Propriétés pour éviter les accès non qualifiés
+    readonly property var manager: applicationData.budgetManager
+    readonly property var provider: applicationData.chartProvider
 
-    ColumnLayout {
+    RowLayout {
         anchors.fill: parent
+        spacing: 0
 
-        TabBar {
-            id: tabBar
-            Layout.fillWidth: true
-            currentIndex: currentTab
-            onCurrentIndexChanged: currentTab = currentIndex
-
-            TabButton { text: "Tableau de bord" }
-            TabButton { text: "Catégories" }
-        }
-
-        StackLayout {
-            Layout.fillWidth: true
+        // Zone des graphiques (gauche)
+        Item {
+            id: chartsArea
             Layout.fillHeight: true
-            currentIndex: currentTab
+            Layout.preferredWidth: parent.width * 0.6
+            
+            Rectangle {
+                anchors.fill: parent
+                color: "#1E1E1E"
 
-            // Tableau de bord
-            Item {
-                ColumnLayout {
-                    anchors.fill: parent
-
-                    Label {
-                        id: incomeSummary
-                        text: "Total revenus : 0.00 €"
-                        color: "#FFFFFF"
-                        font.pixelSize: 16
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                    Label {
-                        id: expenseSummary
-                        text: "Total dépenses : 0.00 €"
-                        color: "#FFFFFF"
-                        font.pixelSize: 16
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                    Label {
-                        id: balanceLabel
-                        text: "Solde restant : 0.00 €"
-                        font.pixelSize: 22
-                        font.bold: true
-                        color: "#FFFFFF"
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-
-                    // Formulaire d'ajout des revenus
-                    IncomeForm {
-                        Layout.fillWidth: true
-                    }
-
-                    // Formulaire d'ajout des dépenses
-                    ExpenseForm {
-                        Layout.fillWidth: true
-                    }
-
-                    // Bouton de réinitialisation
-                    Button {
-                        id: resetButton
-                        text: "Réinitialiser tout"
-                        font.bold: true
-                        palette.buttonText: "#FFF"
-                        background: Rectangle { color: "#555"; radius: 4 }
-                        onClicked: {
-                            confirmDialog.dialogTitle = "Tout supprimer ?"
-                            confirmDialog.dialogAccepted = function() { budgetManager.reset_data() }
-                            confirmDialog.open()
-                        }
-                    }
-                }
-            }
-            // Catégories
-            Item {
-                id: categoriesTab
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                
-                CategoryManager {
+                BudgetCharts {
                     anchors.fill: parent
                     anchors.margins: 16
+                    chartData: root.provider
+                }
+            }
+        }
+
+        // Séparateur vertical
+        Rectangle {
+            Layout.fillHeight: true
+            implicitWidth: 1
+            color: "#333333"
+        }
+
+        // Zone de contrôle (droite)
+        Item {
+            id: controlArea
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+
+            Rectangle {
+                anchors.fill: parent
+                color: "#1E1E1E"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 0
+                    spacing: 0
+
+                    // En-tête avec le résumé
+                    Pane {
+                        Layout.fillWidth: true
+                        Layout.margins: 16
+                        padding: 16
+                        background: Rectangle {
+                            color: "#2C2C2C"
+                            radius: 4
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            rowSpacing: 8
+                            columnSpacing: 16
+
+                            Label {
+                                text: qsTr("Total revenus :")
+                                color: "#FFFFFF"
+                            }
+                            Label {
+                                id: incomeSummary
+                                text: root.manager.get_total_income().toFixed(2) + " €"
+                                color: "#4CAF50"
+                                font.bold: true
+                            }
+
+                            Label {
+                                text: qsTr("Total dépenses :")
+                                color: "#FFFFFF"
+                            }
+                            Label {
+                                id: expenseSummary
+                                text: root.manager.get_total_expenses().toFixed(2) + " €"
+                                color: "#F44336"
+                                font.bold: true
+                            }
+
+                            Label {
+                                text: qsTr("Solde :")
+                                color: "#FFFFFF"
+                            }
+                            Label {
+                                id: balanceLabel
+                                text: root.manager.get_balance().toFixed(2) + " €"
+                                color: root.manager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
+                                font.bold: true
+                                font.pixelSize: 16
+                            }
+                        }
+                    }
+
+                    // Onglets
+                    TabBar {
+                        id: rightTabBar
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 16
+                        Layout.rightMargin: 16
+                        
+                        TabButton { 
+                            text: qsTr("Saisie")
+                            width: implicitWidth
+                        }
+                        TabButton { 
+                            text: qsTr("Détails")
+                            width: implicitWidth
+                        }
+                        TabButton { 
+                            text: qsTr("Catégories")
+                            width: implicitWidth
+                        }
+                    }
+
+                    // Contenu des onglets
+                    StackLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.margins: 16
+                        currentIndex: rightTabBar.currentIndex
+
+                        // Onglet Saisie
+                        Item {
+                            ScrollView {
+                                anchors.fill: parent
+                                clip: true
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    spacing: 16
+
+                                    // Formulaire des revenus
+                                    GroupBox {
+                                        Layout.fillWidth: true
+                                        title: qsTr("Nouveau revenu")
+                                        background: Rectangle {
+                                            color: "#2C2C2C"
+                                            radius: 4
+                                        }
+                                        IncomeForm {
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+
+                                    // Formulaire des dépenses
+                                    GroupBox {
+                                        Layout.fillWidth: true
+                                        title: qsTr("Nouvelle dépense")
+                                        background: Rectangle {
+                                            color: "#2C2C2C"
+                                            radius: 4
+                                        }
+                                        ExpenseForm {
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Onglet Détails
+                        TransactionDetails {}
+
+                        // Onglet Catégories
+                        CategoryManager {}
+                    }
                 }
             }
         }
     }
 
-    // Dialogs de confirmation réutilisable
+    // Dialogs de confirmation
     Dialogs {
         id: confirmDialog
-        property string dialogTitle: ""
-        property var dialogAccepted: function() {}
-        title: dialogTitle
-        onAccepted: {
-            if (dialogAccepted) dialogAccepted()
+        onConfirm: root.manager.reset_data()
+    }
+
+    // Connexion aux changements de données
+    Connections {
+        target: root.manager
+        
+        function onDataChanged() {
+            incomeSummary.text = root.manager.get_total_income().toFixed(2) + " €"
+            expenseSummary.text = root.manager.get_total_expenses().toFixed(2) + " €"
+            balanceLabel.text = root.manager.get_balance().toFixed(2) + " €"
+            balanceLabel.color = root.manager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
         }
     }
 }

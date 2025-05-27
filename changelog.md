@@ -87,3 +87,53 @@ Refonte de l'interface de gestion des catégories
 - Optimisation des performances avec l'utilisation de Layout et ScrollView
 - Implémentation des fonctionnalités d'ajout et de suppression des catégories
 - Amélioration de la robustesse du modèle de données avec gestion des erreurs
+
+## V.0.6.0
+
+Ajout des graphiques de visualisation
+
+- Implémentation des graphiques pour visualiser la répartition du budget
+- Ajout d'un camembert pour la répartition des dépenses par catégorie
+- Ajout d'un histogramme pour l'évolution des revenus et dépenses
+- Mise à jour en temps réel des graphiques lors des modifications
+- Intégration dans l'onglet "Tableau de bord"
+
+## V.0.6.1
+
+Améliorations de l'interface et des graphiques
+
+- Réorganisation des graphiques en layout grid pour une meilleure utilisation de l'espace
+- Correction du graphique d'évolution du solde avec un meilleur support des dates
+- Amélioration de la mise à l'échelle automatique des axes
+- Optimisation des mises à jour des données dans les modèles
+- Correction de la synchronisation entre les différents composants
+
+## V.0.6.2
+
+Corrections et améliorations des graphiques
+
+- Correction du problème d'affichage des dates (1970) dans le graphique d'évolution du solde
+- Amélioration du format d'affichage des dates (MMM YYYY)
+- Optimisation de l'utilisation de l'espace avec des tailles minimales pour les graphiques
+- Ajout de marges temporelles pour une meilleure lisibilité du graphique de solde
+- Ajustement dynamique du nombre de graduations sur l'axe temporel
+
+## V.0.6.3
+
+Corrections de bugs et améliorations de stabilité
+
+- Correction des erreurs d'initialisation des modèles de données
+- Amélioration de la gestion des dates dans les graphiques
+- Correction des problèmes de layout récursifs
+- Meilleure gestion des valeurs par défaut pour les graphiques vides
+- Optimisation de la synchronisation des données entre Python et QML
+
+## V.0.7.0
+
+Refonte majeure de l'interface utilisateur
+
+- Réorganisation complète de l'interface en deux zones principales (graphiques à gauche, contrôles à droite)
+- Ajout d'un nouvel onglet "Détails" pour afficher l'historique détaillé des transactions
+- Amélioration de la présentation des formulaires de saisie
+- Optimisation de l'espace d'affichage pour une meilleure lisibilité
+- Séparation claire des zones fonctionnelles de l'application

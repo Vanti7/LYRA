@@ -35,14 +35,14 @@ class BudgetManager(QObject):
         """Return list of expenses for QML."""
         return self._expenses
 
-    @pyqtSlot(str, float)
-    def add_income(self, label, amount):
-        Income.create(label, amount)
+    @pyqtSlot(str, float, str)
+    def add_income(self, label, amount, category):
+        Income.create(label, amount, category)
         self._refresh_cache()
 
-    @pyqtSlot(int, str, float)
-    def update_income(self, id_, label, amount):
-        Income.update(id_, label, amount)
+    @pyqtSlot(int, str, float, str)
+    def update_income(self, id_, label, amount, category):
+        Income.update(id_, label, amount, category)
         self._refresh_cache()
 
     @pyqtSlot(int)
@@ -50,14 +50,14 @@ class BudgetManager(QObject):
         Income.delete(id_)
         self._refresh_cache()
 
-    @pyqtSlot(str, float)
-    def add_expense(self, label, amount):
-        Expense.create(label, amount)
+    @pyqtSlot(str, float, str)
+    def add_expense(self, label, amount, category):
+        Expense.create(label, amount, category)
         self._refresh_cache()
 
-    @pyqtSlot(int, str, float)
-    def update_expense(self, id_, label, amount):
-        Expense.update(id_, label, amount)
+    @pyqtSlot(int, str, float, str)
+    def update_expense(self, id_, label, amount, category):
+        Expense.update(id_, label, amount, category)
         self._refresh_cache()
 
     @pyqtSlot(int)
