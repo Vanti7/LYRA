@@ -18,25 +18,25 @@ Item {
         spacing: 10
 
         Label {
-            text: label
+            text: root.label
             width: 150
             color: "white"
         }
 
         Label {
-            text: amount.toFixed(2) + " €"
+            text: root.amount.toFixed(2) + " €"
             width: 100
             color: "orange"
         }
 
         Label {
-            text: category
+            text: root.category
             width: 100
             color: "lightblue"
         }
 
         Label {
-            text: updatedAt
+            text: root.updatedAt
             width: 150
             color: "gray"
         }

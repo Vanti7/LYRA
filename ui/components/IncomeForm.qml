@@ -22,7 +22,7 @@ Column {
     ComboBox {
         id: categoryCombo
         width: parent.width
-        model: CategoryIncome_model // Exposé par le backend Python
+        model: CategoryIncome_model // This is exposed globally via setContextProperty
         textRole: "name"
         valueRole: "id"
         currentIndex: 0
@@ -34,9 +34,7 @@ Column {
         text: qsTr("Ajouter le revenu")
         width: parent.width
         onClicked: {
-            // À compléter : appel Python pour ajouter le revenu
-            // Exemple :
-            // backend.addIncome(labelField.text, parseFloat(amountField.text), categoryCombo.currentValue)
+            // TODO: Complete this to add income
         }
     }
 }
