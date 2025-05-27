@@ -22,22 +22,19 @@ Column {
     ComboBox {
         id: categoryCombo
         width: parent.width
-        model: CategoryExpense_model // Exposé par le backend Python
+        model: CategoryExpense_model // This is exposed globally via setContextProperty
         textRole: "name"
         valueRole: "id"
         currentIndex: 0
         editable: false
         displayText: currentText
-        // Optionnel : placeholderText: qsTr("Catégorie")
     }
 
     Button {
         text: qsTr("Ajouter la dépense")
         width: parent.width
         onClicked: {
-            // À compléter : appel Python pour ajouter la dépense
-            // Exemple :
-            // backend.addExpense(labelField.text, parseFloat(amountField.text), categoryCombo.currentValue)
+            // TODO: Complete this to add expense
         }
     }
 }
