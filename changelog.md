@@ -132,8 +132,18 @@ Corrections de bugs et améliorations de stabilité
 
 Refonte majeure de l'interface utilisateur
 
-- Réorganisation complète de l'interface en deux zones principales (graphiques à gauche, contrôles à droite)
-- Ajout d'un nouvel onglet "Détails" pour afficher l'historique détaillé des transactions
-- Amélioration de la présentation des formulaires de saisie
-- Optimisation de l'espace d'affichage pour une meilleure lisibilité
-- Séparation claire des zones fonctionnelles de l'application
+- Implémentation d'un SplitView pour séparer les graphiques et les contrôles
+- Ajout d'une barre de séparation ajustable entre les zones gauche et droite
+- Amélioration de la présentation du résumé financier
+- Réorganisation des formulaires dans des GroupBox pour plus de clarté
+- Ajout de contraintes de taille minimale pour une meilleure ergonomie
+
+## V.0.7.1
+
+Améliorations de l'interface et de l'expérience utilisateur
+
+- Optimisation de la navigation avec un système d'onglets amélioré
+- Séparation claire des fonctionnalités (Saisie, Détails, Catégories)
+- Amélioration du contraste et de la lisibilité
+- Ajout d'une vue détaillée des transactions
+- Harmonisation des styles et des couleurs

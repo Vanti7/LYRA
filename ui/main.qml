@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Window
 import QtCharts
 import "components"
 
@@ -11,181 +10,168 @@ ApplicationWindow {
     width: 1400
     height: 800
     title: "Lyra - Gestion de budget"
+    color: "#1E1E1E"  // Fond sombre uniforme
 
-    // Propriétés pour éviter les accès non qualifiés
-    readonly property var manager: applicationData.budgetManager
-    readonly property var provider: applicationData.chartProvider
+    // Propriétés pour accès rapide aux modèles
+    property var budgetManager: applicationData.budgetManager
+    property var chartProvider: applicationData.chartProvider
 
-    RowLayout {
+    // Layout principal : séparation gauche/droite
+    SplitView {
         anchors.fill: parent
-        spacing: 0
+        orientation: Qt.Horizontal
+
+        handle: Rectangle {
+            implicitWidth: 2
+            implicitHeight: parent.height
+            color: SplitHandle.pressed ? "#666" : "#333"
+        }
 
         // Zone des graphiques (gauche)
-        Item {
-            id: chartsArea
-            Layout.fillHeight: true
-            Layout.preferredWidth: parent.width * 0.6
-            
-            Rectangle {
-                anchors.fill: parent
-                color: "#1E1E1E"
+        Rectangle {
+            SplitView.preferredWidth: root.width * 0.6
+            SplitView.minimumWidth: 600
+            color: "#1E1E1E"
 
-                BudgetCharts {
-                    anchors.fill: parent
-                    anchors.margins: 16
-                    chartData: root.provider
-                }
+            BudgetCharts {
+                anchors.fill: parent
+                anchors.margins: 16
+                chartData: root.chartProvider
             }
         }
 
-        // Séparateur vertical
-        Rectangle {
-            Layout.fillHeight: true
-            implicitWidth: 1
-            color: "#333333"
-        }
-
         // Zone de contrôle (droite)
-        Item {
-            id: controlArea
-            Layout.fillHeight: true
-            Layout.fillWidth: true
+        Rectangle {
+            SplitView.fillWidth: true
+            SplitView.minimumWidth: 400
+            color: "#1E1E1E"
 
-            Rectangle {
+            ColumnLayout {
                 anchors.fill: parent
-                color: "#1E1E1E"
+                anchors.margins: 16
+                spacing: 16
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 0
-                    spacing: 0
+                // En-tête avec le résumé
+                Pane {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 100
+                    background: Rectangle {
+                        color: "#2C2C2C"
+                        radius: 4
+                    }
 
-                    // En-tête avec le résumé
-                    Pane {
-                        Layout.fillWidth: true
-                        Layout.margins: 16
-                        padding: 16
-                        background: Rectangle {
-                            color: "#2C2C2C"
-                            radius: 4
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 8
+
+                        Label {
+                            text: qsTr("Résumé")
+                            font.pixelSize: 18
+                            font.bold: true
+                            color: "#FFFFFF"
                         }
 
                         GridLayout {
-                            Layout.fillWidth: true
                             columns: 2
                             rowSpacing: 8
                             columnSpacing: 16
 
                             Label {
-                                text: qsTr("Total revenus :")
-                                color: "#FFFFFF"
+                                text: qsTr("Total revenus:")
+                                color: "#AAAAAA"
                             }
                             Label {
                                 id: incomeSummary
-                                text: root.manager.get_total_income().toFixed(2) + " €"
+                                text: root.budgetManager.get_total_income().toFixed(2) + " €"
                                 color: "#4CAF50"
                                 font.bold: true
                             }
 
                             Label {
-                                text: qsTr("Total dépenses :")
-                                color: "#FFFFFF"
+                                text: qsTr("Total dépenses:")
+                                color: "#AAAAAA"
                             }
                             Label {
                                 id: expenseSummary
-                                text: root.manager.get_total_expenses().toFixed(2) + " €"
+                                text: root.budgetManager.get_total_expenses().toFixed(2) + " €"
                                 color: "#F44336"
                                 font.bold: true
                             }
 
                             Label {
-                                text: qsTr("Solde :")
+                                text: qsTr("Solde:")
                                 color: "#FFFFFF"
+                                font.bold: true
                             }
                             Label {
                                 id: balanceLabel
-                                text: root.manager.get_balance().toFixed(2) + " €"
-                                color: root.manager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
+                                text: root.budgetManager.get_balance().toFixed(2) + " €"
+                                color: root.budgetManager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
                                 font.bold: true
                                 font.pixelSize: 16
                             }
                         }
                     }
+                }
 
-                    // Onglets
-                    TabBar {
-                        id: rightTabBar
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 16
-                        Layout.rightMargin: 16
-                        
-                        TabButton { 
-                            text: qsTr("Saisie")
-                            width: implicitWidth
-                        }
-                        TabButton { 
-                            text: qsTr("Détails")
-                            width: implicitWidth
-                        }
-                        TabButton { 
-                            text: qsTr("Catégories")
-                            width: implicitWidth
-                        }
+                // Zone d'onglets
+                TabBar {
+                    id: rightTabBar
+                    Layout.fillWidth: true
+                    
+                    TabButton {
+                        text: qsTr("Saisie")
+                        width: implicitWidth
                     }
+                    TabButton {
+                        text: qsTr("Détails")
+                        width: implicitWidth
+                    }
+                    TabButton {
+                        text: qsTr("Catégories")
+                        width: implicitWidth
+                    }
+                }
 
-                    // Contenu des onglets
-                    StackLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.margins: 16
-                        currentIndex: rightTabBar.currentIndex
+                // Contenu des onglets
+                StackLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    currentIndex: rightTabBar.currentIndex
 
-                        // Onglet Saisie
-                        Item {
-                            ScrollView {
-                                anchors.fill: parent
-                                clip: true
+                    // Onglet Saisie
+                    ScrollView {
+                        clip: true
+                        
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 16
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    spacing: 16
+                            GroupBox {
+                                title: qsTr("Nouveau revenu")
+                                Layout.fillWidth: true
+                                
+                                IncomeForm {
+                                    anchors.fill: parent
+                                }
+                            }
 
-                                    // Formulaire des revenus
-                                    GroupBox {
-                                        Layout.fillWidth: true
-                                        title: qsTr("Nouveau revenu")
-                                        background: Rectangle {
-                                            color: "#2C2C2C"
-                                            radius: 4
-                                        }
-                                        IncomeForm {
-                                            Layout.fillWidth: true
-                                        }
-                                    }
-
-                                    // Formulaire des dépenses
-                                    GroupBox {
-                                        Layout.fillWidth: true
-                                        title: qsTr("Nouvelle dépense")
-                                        background: Rectangle {
-                                            color: "#2C2C2C"
-                                            radius: 4
-                                        }
-                                        ExpenseForm {
-                                            Layout.fillWidth: true
-                                        }
-                                    }
+                            GroupBox {
+                                title: qsTr("Nouvelle dépense")
+                                Layout.fillWidth: true
+                                
+                                ExpenseForm {
+                                    anchors.fill: parent
                                 }
                             }
                         }
-
-                        // Onglet Détails
-                        TransactionDetails {}
-
-                        // Onglet Catégories
-                        CategoryManager {}
                     }
+
+                    // Onglet Détails
+                    TransactionDetails {}
+
+                    // Onglet Catégories
+                    CategoryManager {}
                 }
             }
         }
@@ -194,18 +180,17 @@ ApplicationWindow {
     // Dialogs de confirmation
     Dialogs {
         id: confirmDialog
-        onConfirm: root.manager.reset_data()
+        onConfirm: root.budgetManager.reset_data()
     }
 
-    // Connexion aux changements de données
+    // Mise à jour des données
     Connections {
-        target: root.manager
-        
+        target: root.budgetManager
         function onDataChanged() {
-            incomeSummary.text = root.manager.get_total_income().toFixed(2) + " €"
-            expenseSummary.text = root.manager.get_total_expenses().toFixed(2) + " €"
-            balanceLabel.text = root.manager.get_balance().toFixed(2) + " €"
-            balanceLabel.color = root.manager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
+            incomeSummary.text = root.budgetManager.get_total_income().toFixed(2) + " €"
+            expenseSummary.text = root.budgetManager.get_total_expenses().toFixed(2) + " €"
+            balanceLabel.text = root.budgetManager.get_balance().toFixed(2) + " €"
+            balanceLabel.color = root.budgetManager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
         }
     }
 }
