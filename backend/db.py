@@ -32,6 +32,16 @@ def init_db():
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    # Create savings table
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS savings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            amount REAL NOT NULL,
+            target_amount REAL,
+            description TEXT,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     # Migration : ajout de la colonne category si manquante
     for table in ('incomes', 'expenses'):
         try:

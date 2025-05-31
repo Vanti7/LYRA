@@ -7,41 +7,97 @@ import "components"
 ApplicationWindow {
     id: root
     visible: true
-    width: 1400
-    height: 800
+    width: 1200
+    height: 700
+    minimumWidth: 1000
+    minimumHeight: 600
     title: "Lyra - Gestion de budget"
     color: "#1E1E1E"  // Fond sombre uniforme
 
-    // Propriétés pour accès rapide aux modèles
-    property var budgetManager: applicationData.budgetManager
-    property var chartProvider: applicationData.chartProvider
+    // Propriété pour suivre l'état des modèles
+    property bool modelsReady: false
 
-    // Layout principal : séparation gauche/droite
+    // Timer de sécurité pour le chargement
+    Timer {
+        id: loadingTimeout
+        interval: 5000  // 5 secondes maximum
+        repeat: false
+        running: true
+        onTriggered: {
+            console.log("Timeout de chargement atteint, forçage de l'affichage")
+            root.modelsReady = true
+            mainContent.visible = true
+            loadingIndicator.visible = false
+        }
+    }
+
+    // Attendre que les données soient disponibles
+    Connections {
+        target: applicationData
+        function onModelsReady() {
+            console.log("Signal modelsReady reçu")
+            loadingTimeout.stop()  // Arrêter le timer si tout est chargé normalement
+            root.modelsReady = true
+            mainContent.visible = true
+            loadingIndicator.visible = false
+        }
+    }
+
+    // Indicateur de chargement
+    BusyIndicator {
+        id: loadingIndicator
+        anchors.centerIn: parent
+        running: !root.modelsReady
+        visible: !root.modelsReady
+    }
+
+    // Message d'erreur de chargement
+    Label {
+        anchors.top: loadingIndicator.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        color: "#666"
+        text: qsTr("Chargement des données...")
+        visible: !root.modelsReady
+    }
+
+    // Contenu principal
     SplitView {
+        id: mainContent
         anchors.fill: parent
         orientation: Qt.Horizontal
+        visible: root.modelsReady
 
         handle: Rectangle {
-            implicitWidth: 2
+            implicitWidth: 4
             implicitHeight: parent.height
             color: SplitHandle.pressed ? "#666" : "#333"
         }
 
         // Zone des graphiques (gauche)
         Rectangle {
-            SplitView.preferredWidth: root.width * 0.6
-            SplitView.minimumWidth: 600
+            id: chartsArea
+            SplitView.preferredWidth: root.width * 0.55
+            SplitView.minimumWidth: 500
             color: "#1E1E1E"
 
             BudgetCharts {
+                id: budgetCharts
                 anchors.fill: parent
                 anchors.margins: 16
-                chartData: root.chartProvider
+                visible: root.modelsReady && applicationData && applicationData.chartProvider
+                chartData: applicationData ? applicationData.chartProvider : null
+            }
+
+            BusyIndicator {
+                anchors.centerIn: parent
+                running: !budgetCharts.visible
+                visible: running
             }
         }
 
         // Zone de contrôle (droite)
         Rectangle {
+            id: controlArea
             SplitView.fillWidth: true
             SplitView.minimumWidth: 400
             color: "#1E1E1E"
@@ -55,6 +111,7 @@ ApplicationWindow {
                 Pane {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 100
+                    Layout.minimumHeight: 100
                     background: Rectangle {
                         color: "#2C2C2C"
                         radius: 4
@@ -72,6 +129,7 @@ ApplicationWindow {
                         }
 
                         GridLayout {
+                            Layout.fillWidth: true
                             columns: 2
                             rowSpacing: 8
                             columnSpacing: 16
@@ -82,9 +140,11 @@ ApplicationWindow {
                             }
                             Label {
                                 id: incomeSummary
-                                text: root.budgetManager.get_total_income().toFixed(2) + " €"
+                                text: applicationData ? applicationData.totalIncome.toFixed(2) + " €" : "0.00 €"
                                 color: "#4CAF50"
                                 font.bold: true
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignRight
                             }
 
                             Label {
@@ -93,11 +153,14 @@ ApplicationWindow {
                             }
                             Label {
                                 id: expenseSummary
-                                text: root.budgetManager.get_total_expenses().toFixed(2) + " €"
+                                text: applicationData ? applicationData.totalExpenses.toFixed(2) + " €" : "0.00 €"
                                 color: "#F44336"
                                 font.bold: true
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignRight
                             }
 
+                            // Solde
                             Label {
                                 text: qsTr("Solde:")
                                 color: "#FFFFFF"
@@ -105,10 +168,95 @@ ApplicationWindow {
                             }
                             Label {
                                 id: balanceLabel
-                                text: root.budgetManager.get_balance().toFixed(2) + " €"
-                                color: root.budgetManager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
+                                text: applicationData ? applicationData.balance.toFixed(2) + " €" : "0.00 €"
+                                color: applicationData && applicationData.balance >= 0 ? "#4CAF50" : "#F44336"
                                 font.bold: true
                                 font.pixelSize: 16
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignRight
+                            }
+
+                            // Solde épargne
+                            Label {
+                                text: qsTr("Solde épargne:")
+                                color: "#FFFFFF"
+                                font.bold: true
+                            }
+                            Label {
+                                id: savingsLabel
+                                text: applicationData ? applicationData.total_savings.toFixed(2) + " €" : "0.00 €"
+                                color: "#4CAF50"
+                                font.bold: true
+                                font.pixelSize: 16
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignRight
+                            }
+
+                            // Objectif épargne
+                            RowLayout {
+                                Layout.columnSpan: 2
+                                Layout.fillWidth: true
+                                spacing: 16
+
+                                Label {
+                                    text: qsTr("Objectif épargne:")
+                                    color: "#FFFFFF"
+                                }
+
+                                TextField {
+                                    id: savingsTargetField
+                                    Layout.preferredWidth: 120
+                                    text: {
+                                        if (applicationData && applicationData.budgetManager && 
+                                            applicationData.budgetManager.savings_target !== undefined) {
+                                            return applicationData.budgetManager.savings_target.toFixed(2)
+                                        }
+                                        return "0.00"
+                                    }
+                                    color: "#FFFFFF"
+                                    horizontalAlignment: Text.AlignRight
+                                    validator: DoubleValidator {
+                                        bottom: 0
+                                        decimals: 2
+                                        notation: DoubleValidator.StandardNotation
+                                    }
+                                    onEditingFinished: {
+                                        if (applicationData && applicationData.budgetManager) {
+                                            applicationData.budgetManager.set_savings_target(parseFloat(text))
+                                        }
+                                    }
+                                    background: Rectangle {
+                                        color: "#2C2C2C"
+                                        border.color: parent.activeFocus ? "#4CAF50" : "#3C3C3C"
+                                        radius: 4
+                                    }
+                                }
+
+                                Label {
+                                    text: "€"
+                                    color: "#FFFFFF"
+                                }
+
+                                // Barre de progression
+                                ProgressBar {
+                                    Layout.fillWidth: true
+                                    from: 0
+                                    to: (applicationData && applicationData.budgetManager && 
+                                        applicationData.budgetManager.savings_target !== undefined && 
+                                        applicationData.budgetManager.savings_target > 0) ? 
+                                        applicationData.budgetManager.savings_target : 100
+                                    value: applicationData ? applicationData.total_savings : 0
+                                    background: Rectangle {
+                                        color: "#2C2C2C"
+                                        radius: 4
+                                    }
+                                    contentItem: Rectangle {
+                                        width: parent.visualPosition * parent.width
+                                        height: parent.height
+                                        radius: 4
+                                        color: "#4CAF50"
+                                    }
+                                }
                             }
                         }
                     }
@@ -118,6 +266,7 @@ ApplicationWindow {
                 TabBar {
                     id: rightTabBar
                     Layout.fillWidth: true
+                    position: TabBar.Header
                     
                     TabButton {
                         text: qsTr("Saisie")
@@ -142,36 +291,38 @@ ApplicationWindow {
                     // Onglet Saisie
                     ScrollView {
                         clip: true
+                        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                         
                         ColumnLayout {
                             width: parent.width
                             spacing: 16
 
                             GroupBox {
-                                title: qsTr("Nouveau revenu")
+                                title: qsTr("Nouvelle transaction")
                                 Layout.fillWidth: true
+                                Layout.minimumHeight: 250
+                                Layout.minimumWidth: 300
+                                Layout.margins: 8
                                 
-                                IncomeForm {
+                                TransactionForm {
                                     anchors.fill: parent
-                                }
-                            }
-
-                            GroupBox {
-                                title: qsTr("Nouvelle dépense")
-                                Layout.fillWidth: true
-                                
-                                ExpenseForm {
-                                    anchors.fill: parent
+                                    anchors.margins: 8
                                 }
                             }
                         }
                     }
 
                     // Onglet Détails
-                    TransactionDetails {}
+                    TransactionDetails {
+                        transactionModel: applicationData ? applicationData.transactionModel : null
+                        categoryModel: applicationData ? applicationData.allCategoriesModel : null
+                    }
 
                     // Onglet Catégories
-                    CategoryManager {}
+                    CategoryManager {
+                        incomeModel: applicationData ? applicationData.categoryIncomeModel : null
+                        expenseModel: applicationData ? applicationData.categoryExpenseModel : null
+                    }
                 }
             }
         }
@@ -180,17 +331,20 @@ ApplicationWindow {
     // Dialogs de confirmation
     Dialogs {
         id: confirmDialog
-        onConfirm: root.budgetManager.reset_data()
+        onConfirm: applicationData && applicationData.budgetManager.reset_data()
     }
 
     // Mise à jour des données
     Connections {
-        target: root.budgetManager
+        target: applicationData
+        enabled: applicationData !== null
         function onDataChanged() {
-            incomeSummary.text = root.budgetManager.get_total_income().toFixed(2) + " €"
-            expenseSummary.text = root.budgetManager.get_total_expenses().toFixed(2) + " €"
-            balanceLabel.text = root.budgetManager.get_balance().toFixed(2) + " €"
-            balanceLabel.color = root.budgetManager.get_balance() >= 0 ? "#4CAF50" : "#F44336"
+            if (!applicationData) return
+            incomeSummary.text = applicationData.totalIncome.toFixed(2) + " €"
+            expenseSummary.text = applicationData.totalExpenses.toFixed(2) + " €"
+            balanceLabel.text = applicationData.balance.toFixed(2) + " €"
+            balanceLabel.color = applicationData.balance >= 0 ? "#4CAF50" : "#F44336"
+            savingsLabel.text = applicationData.total_savings.toFixed(2) + " €"
         }
     }
 }

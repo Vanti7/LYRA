@@ -16,7 +16,7 @@ Ajouté
 
 - Ajout de plusieurs lignes de revenus et dépenses avec libellés explicites (feature/multi_income_expenses)
 
-- Boutons dynamiques d’ajout et de suppression, dialogues de confirmation
+- Boutons dynamiques d'ajout et de suppression, dialogues de confirmation
 
 - Calcul automatique des totaux et du solde
 
@@ -38,15 +38,15 @@ Refonte de l'architecture pour permettre l'ajout efficace de features
 
 ## V.0.4.1
 
-- Correction des erreurs QML liées à l’utilisation de `onClicked` hors des composants appropriés
+- Correction des erreurs QML liées à l'utilisation de `onClicked` hors des composants appropriés
 - Sécurisation des interactions utilisateur dans les listes (sélection, suppression)
 - Nettoyage du code QML pour garantir le chargement sans erreur
 
 ## V.0.5.0
 
 - Ajout de la gestion des catégories (table dédiée, modèle QML, CRUD)
-- Sélection de la catégorie lors de la saisie d’un revenu ou d’une dépense
-- Catégories par défaut ajoutées automatiquement à l’initialisation
+- Sélection de la catégorie lors de la saisie d'un revenu ou d'une dépense
+- Catégories par défaut ajoutées automatiquement à l'initialisation
 
 ## V.0.5.1
 
@@ -147,3 +147,32 @@ Améliorations de l'interface et de l'expérience utilisateur
 - Amélioration du contraste et de la lisibilité
 - Ajout d'une vue détaillée des transactions
 - Harmonisation des styles et des couleurs
+
+## V.0.7.2
+
+Unification et amélioration de l'interface de saisie
+
+- Unification des formulaires de saisie des dépenses et revenus en une seule ligne
+- Amélioration de l'affichage des transactions dans l'onglet détail
+- Optimisation du workflow de saisie pour plus d'efficacité
+
+## V.0.7.3
+
+Améliorations des graphiques et de l'interface
+
+- Ajout d'un mode d'affichage jour par jour pour le mois en cours dans le graphique d'évolution du solde
+- Optimisation de la taille des graphiques pour une meilleure utilisation de l'espace
+- Amélioration de la lisibilité des graphiques avec un meilleur contraste des couleurs
+- Ajout d'un sélecteur pour basculer entre vue mensuelle et journalière
+- Affichage des revenus et dépenses sous forme de barres dans la vue journalière
+
+## V.0.8.0
+
+Ajout de la gestion de l'épargne
+
+- Implémentation du suivi de l'épargne avec dépôts et retraits
+- Affichage du solde d'épargne dans le résumé financier
+- Ajout d'un objectif d'épargne avec barre de progression
+- Gestion distincte du solde disponible et de l'épargne
+- Catégorie "Epargne" disponible pour les revenus (retraits) et les dépenses (dépôts)
+- Correction de la structure de la base de données pour permettre les catégories communes aux revenus et dépenses

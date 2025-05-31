@@ -2,19 +2,72 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Item {
+ColumnLayout {
     id: root
-    width: parent.width
-    height: parent.height
+    spacing: 16
+    Layout.fillWidth: true
+    Layout.fillHeight: true
 
-    // En-tête avec les filtres et la recherche
+    required property var transactionModel
+    required property var categoryModel
+
+    // Propriété pour vérifier l'initialisation
+    property bool isReady: applicationData && 
+                         applicationData.transactionModel && 
+                         applicationData.allCategoriesModel
+
+    // Attendre que les données soient disponibles
+    Component.onCompleted: {
+        if (!isReady) {
+            console.log("TransactionDetails: En attente de l'initialisation des modèles...")
+        }
+    }
+
+    // Boîte de dialogue de confirmation de suppression
+    Dialog {
+        id: deleteConfirmDialog
+        title: qsTr("Confirmer la suppression")
+        modal: true
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        anchors.centerIn: parent
+        
+        property int transactionToDelete: -1
+        
+        onAccepted: {
+            if (transactionToDelete >= 0) {
+                applicationData.transactionModel.removeTransaction(transactionToDelete)
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 20
+
+            Label {
+                text: qsTr("Êtes-vous sûr de vouloir supprimer cette transaction ?")
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            Label {
+                text: qsTr("Cette action est irréversible.")
+                color: "#F44336"
+                font.italic: true
+            }
+        }
+    }
+
+    // Contenu principal
     ColumnLayout {
-        anchors.fill: parent
+        Layout.fillWidth: true
+        Layout.fillHeight: true
         spacing: 16
+        enabled: root.enabled
 
         // Barre de filtres
         Pane {
             Layout.fillWidth: true
+            Layout.margins: 8
             background: Rectangle {
                 color: "#2C2C2C"
                 radius: 4
@@ -28,24 +81,29 @@ Item {
                     id: searchField
                     placeholderText: qsTr("Rechercher...")
                     Layout.fillWidth: true
+                    onTextChanged: root.transactionModel && root.transactionModel.setFilter(text)
                 }
 
                 ComboBox {
                     id: typeFilter
                     model: [qsTr("Tout"), qsTr("Revenus"), qsTr("Dépenses")]
                     Layout.preferredWidth: 150
+                    onCurrentIndexChanged: root.transactionModel && root.transactionModel.setTypeFilter(currentIndex)
                 }
 
                 ComboBox {
                     id: categoryFilter
-                    model: [qsTr("Toutes catégories")]
+                    model: root.categoryModel
+                    textRole: "name"
                     Layout.preferredWidth: 200
+                    onCurrentIndexChanged: root.transactionModel && root.transactionModel.setCategoryFilter(currentValue)
                 }
 
                 ComboBox {
                     id: periodFilter
                     model: [qsTr("Ce mois"), qsTr("3 derniers mois"), qsTr("Cette année"), qsTr("Tout")]
                     Layout.preferredWidth: 150
+                    onCurrentIndexChanged: root.transactionModel && root.transactionModel.setPeriodFilter(currentIndex)
                 }
             }
         }
@@ -55,69 +113,92 @@ Item {
             id: transactionList
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.margins: 8
             clip: true
             spacing: 8
-
-            // Placeholder en attendant l'implémentation complète
-            model: 0
+            model: root.transactionModel
 
             delegate: Rectangle {
                 width: transactionList.width
                 height: 60
-                color: "#2C2C2C"
+                color: model.type === "income" ? "#1a3d1a" : "#3d1a1a"
                 radius: 4
 
-                // Structure pour le futur delegate
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: 8
                     spacing: 16
 
                     Label {
-                        text: qsTr("Date")
+                        text: {
+                            var date = model.date;
+                            return date ? date.toLocaleDateString(Qt.locale("fr_FR"), "dd/MM/yyyy") : "";
+                        }
                         Layout.preferredWidth: 100
+                        color: "white"
                     }
 
                     Label {
-                        text: qsTr("Description")
+                        text: model.label
                         Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        color: "white"
                     }
 
                     Label {
-                        text: qsTr("Catégorie")
+                        text: model.category
                         Layout.preferredWidth: 150
+                        elide: Text.ElideRight
+                        color: "white"
                     }
 
                     Label {
-                        text: qsTr("Montant")
-                        Layout.preferredWidth: 100
+                        text: (model.type === "income" ? "+" : "-") + model.amount.toFixed(2) + " €"
+                        Layout.preferredWidth: 120
                         horizontalAlignment: Text.AlignRight
+                        color: model.type === "income" ? "#90EE90" : "#FFB6C1"
+                        font.bold: true
+                    }
+
+                    Button {
+                        text: "×"
+                        Layout.preferredWidth: 30
+                        onClicked: {
+                            deleteConfirmDialog.transactionToDelete = model.id
+                            deleteConfirmDialog.open()
+                        }
                     }
                 }
             }
         }
 
-        // Pagination (à implémenter)
+        // Pagination
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 8
-            Layout.bottomMargin: 8
-
-            Item { Layout.fillWidth: true }
+            Layout.margins: 8
 
             Label {
-                text: qsTr("Page 1 sur 1")
-                color: "#666666"
+                text: qsTr("Total: ") + (root.transactionModel ? root.transactionModel.totalCount : 0) + qsTr(" transactions")
+                Layout.fillWidth: true
+                color: "#AAAAAA"
             }
 
             Button {
                 text: "←"
-                enabled: false
+                enabled: root.transactionModel && root.transactionModel.currentPage > 1
+                onClicked: root.transactionModel && root.transactionModel.previousPage()
+            }
+
+            Label {
+                text: qsTr("Page ") + (root.transactionModel ? root.transactionModel.currentPage : 1) + 
+                      qsTr(" sur ") + (root.transactionModel ? root.transactionModel.totalPages : 1)
+                color: "#FFFFFF"
             }
 
             Button {
                 text: "→"
-                enabled: false
+                enabled: root.transactionModel && root.transactionModel.currentPage < root.transactionModel.totalPages
+                onClicked: root.transactionModel && root.transactionModel.nextPage()
             }
         }
     }
