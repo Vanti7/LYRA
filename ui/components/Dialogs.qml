@@ -5,22 +5,20 @@ import QtQuick.Controls 2.15
 Dialog {
     id: confirmDialogComponent
 
-    // Properties to customize message and callback
-    property alias message: messageText.text
-    property var onConfirm: function() {}
+    property string message: qsTr("Êtes-vous sûr ?")
+    signal confirm()
 
     title: qsTr("Confirmation")
     standardButtons: Dialog.Yes | Dialog.No
 
     contentItem: Text {
         id: messageText
-        text: qsTr("Are you sure?")
+        text: confirmDialogComponent.message
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
     }
 
     onAccepted: {
-        // Execute the passed callback
-        if (onConfirm) onConfirm()
+        confirmDialogComponent.confirm()
     }
 }

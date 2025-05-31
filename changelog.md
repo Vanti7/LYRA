@@ -16,7 +16,7 @@ Ajouté
 
 - Ajout de plusieurs lignes de revenus et dépenses avec libellés explicites (feature/multi_income_expenses)
 
-- Boutons dynamiques d’ajout et de suppression, dialogues de confirmation
+- Boutons dynamiques d'ajout et de suppression, dialogues de confirmation
 
 - Calcul automatique des totaux et du solde
 
@@ -38,15 +38,15 @@ Refonte de l'architecture pour permettre l'ajout efficace de features
 
 ## V.0.4.1
 
-- Correction des erreurs QML liées à l’utilisation de `onClicked` hors des composants appropriés
+- Correction des erreurs QML liées à l'utilisation de `onClicked` hors des composants appropriés
 - Sécurisation des interactions utilisateur dans les listes (sélection, suppression)
 - Nettoyage du code QML pour garantir le chargement sans erreur
 
 ## V.0.5.0
 
 - Ajout de la gestion des catégories (table dédiée, modèle QML, CRUD)
-- Sélection de la catégorie lors de la saisie d’un revenu ou d’une dépense
-- Catégories par défaut ajoutées automatiquement à l’initialisation
+- Sélection de la catégorie lors de la saisie d'un revenu ou d'une dépense
+- Catégories par défaut ajoutées automatiquement à l'initialisation
 
 ## V.0.5.1
 
@@ -87,3 +87,92 @@ Refonte de l'interface de gestion des catégories
 - Optimisation des performances avec l'utilisation de Layout et ScrollView
 - Implémentation des fonctionnalités d'ajout et de suppression des catégories
 - Amélioration de la robustesse du modèle de données avec gestion des erreurs
+
+## V.0.6.0
+
+Ajout des graphiques de visualisation
+
+- Implémentation des graphiques pour visualiser la répartition du budget
+- Ajout d'un camembert pour la répartition des dépenses par catégorie
+- Ajout d'un histogramme pour l'évolution des revenus et dépenses
+- Mise à jour en temps réel des graphiques lors des modifications
+- Intégration dans l'onglet "Tableau de bord"
+
+## V.0.6.1
+
+Améliorations de l'interface et des graphiques
+
+- Réorganisation des graphiques en layout grid pour une meilleure utilisation de l'espace
+- Correction du graphique d'évolution du solde avec un meilleur support des dates
+- Amélioration de la mise à l'échelle automatique des axes
+- Optimisation des mises à jour des données dans les modèles
+- Correction de la synchronisation entre les différents composants
+
+## V.0.6.2
+
+Corrections et améliorations des graphiques
+
+- Correction du problème d'affichage des dates (1970) dans le graphique d'évolution du solde
+- Amélioration du format d'affichage des dates (MMM YYYY)
+- Optimisation de l'utilisation de l'espace avec des tailles minimales pour les graphiques
+- Ajout de marges temporelles pour une meilleure lisibilité du graphique de solde
+- Ajustement dynamique du nombre de graduations sur l'axe temporel
+
+## V.0.6.3
+
+Corrections de bugs et améliorations de stabilité
+
+- Correction des erreurs d'initialisation des modèles de données
+- Amélioration de la gestion des dates dans les graphiques
+- Correction des problèmes de layout récursifs
+- Meilleure gestion des valeurs par défaut pour les graphiques vides
+- Optimisation de la synchronisation des données entre Python et QML
+
+## V.0.7.0
+
+Refonte majeure de l'interface utilisateur
+
+- Implémentation d'un SplitView pour séparer les graphiques et les contrôles
+- Ajout d'une barre de séparation ajustable entre les zones gauche et droite
+- Amélioration de la présentation du résumé financier
+- Réorganisation des formulaires dans des GroupBox pour plus de clarté
+- Ajout de contraintes de taille minimale pour une meilleure ergonomie
+
+## V.0.7.1
+
+Améliorations de l'interface et de l'expérience utilisateur
+
+- Optimisation de la navigation avec un système d'onglets amélioré
+- Séparation claire des fonctionnalités (Saisie, Détails, Catégories)
+- Amélioration du contraste et de la lisibilité
+- Ajout d'une vue détaillée des transactions
+- Harmonisation des styles et des couleurs
+
+## V.0.7.2
+
+Unification et amélioration de l'interface de saisie
+
+- Unification des formulaires de saisie des dépenses et revenus en une seule ligne
+- Amélioration de l'affichage des transactions dans l'onglet détail
+- Optimisation du workflow de saisie pour plus d'efficacité
+
+## V.0.7.3
+
+Améliorations des graphiques et de l'interface
+
+- Ajout d'un mode d'affichage jour par jour pour le mois en cours dans le graphique d'évolution du solde
+- Optimisation de la taille des graphiques pour une meilleure utilisation de l'espace
+- Amélioration de la lisibilité des graphiques avec un meilleur contraste des couleurs
+- Ajout d'un sélecteur pour basculer entre vue mensuelle et journalière
+- Affichage des revenus et dépenses sous forme de barres dans la vue journalière
+
+## V.0.8.0
+
+Ajout de la gestion de l'épargne
+
+- Implémentation du suivi de l'épargne avec dépôts et retraits
+- Affichage du solde d'épargne dans le résumé financier
+- Ajout d'un objectif d'épargne avec barre de progression
+- Gestion distincte du solde disponible et de l'épargne
+- Catégorie "Epargne" disponible pour les revenus (retraits) et les dépenses (dépôts)
+- Correction de la structure de la base de données pour permettre les catégories communes aux revenus et dépenses
