@@ -176,3 +176,25 @@ Ajout de la gestion de l'épargne
 - Gestion distincte du solde disponible et de l'épargne
 - Catégorie "Epargne" disponible pour les revenus (retraits) et les dépenses (dépôts)
 - Correction de la structure de la base de données pour permettre les catégories communes aux revenus et dépenses
+
+## V.0.9.0
+
+Intégration bancaire avec Nordigen/GoCardless
+
+- Implémentation de l'API bancaire pour la synchronisation des comptes
+- Création d'une architecture modulaire pour supporter différentes APIs bancaires
+- Gestion des comptes bancaires avec récupération automatique des soldes
+- Synchronisation des transactions bancaires
+- Support multi-banques avec sélection par pays
+- Sécurisation des identifiants d'API via variables d'environnement
+
+## V.0.9.1
+
+Système de synchronisation sécurisée multi-appareils
+
+- Implémentation du chiffrement de bout en bout (E2EE) des données sensibles
+- Utilisation d'AES-256-GCM pour le chiffrement des données
+- Système de dérivation de clé sécurisé avec PBKDF2
+- Architecture modulaire pour différents protocoles de synchronisation
+- Support du mode hors-ligne avec synchronisation locale
+- Protection des données bancaires avec chiffrement côté client
