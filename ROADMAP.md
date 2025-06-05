@@ -33,21 +33,21 @@ Fonctionnalités principales implémentées :
 
 ## Moyen Terme (v1.x) - "Enrichissement Fonctionnel"
 
-### v1.1.0 - "Gestion Avancée du Budget"
+### v1.10.0 - "Gestion Avancée du Budget"
 - [ ] Budgets mensuels par catégorie
 - [ ] Alertes de dépassement
 - [ ] Prévisions de dépenses
 - [ ] Objectifs d'épargne avancés
 - [ ] Rapports personnalisables
 
-### v1.2.0 - "Intelligence Financière"
+### v1.20.0 - "Intelligence Financière"
 - [ ] Analyse prédictive des dépenses
 - [ ] Suggestions d'optimisation
 - [ ] Détection des dépenses inhabituelles
 - [ ] Catégorisation automatique par ML
 - [ ] Tableaux de bord personnalisables
 
-### v1.3.0 - "Gestion Patrimoniale"
+### v1.30.0 - "Gestion Patrimoniale"
 - [ ] Suivi des investissements
 - [ ] Intégration de portefeuilles crypto
 - [ ] Gestion des actifs immobiliers
@@ -56,21 +56,21 @@ Fonctionnalités principales implémentées :
 
 ## Long Terme (v2.x) - "Expansion Écosystème"
 
-### v2.0.0 - "Plateforme Collaborative"
+### v2.10.0 - "Plateforme Collaborative"
 - [ ] Partage de budgets (famille/couple)
 - [ ] Gestion des droits d'accès
 - [ ] Chat intégré pour la planification
 - [ ] Notes et commentaires partagés
 - [ ] Historique des modifications
 
-### v2.1.0 - "Intégration Étendue"
+### v2.20.0 - "Intégration Étendue"
 - [ ] API publique
 - [ ] Plugins tiers
 - [ ] Intégration avec d'autres services financiers
 - [ ] Import/Export formats standards
 - [ ] Widgets système
 
-### v2.2.0 - "Intelligence Collective"
+### v2.30.0 - "Intelligence Collective"
 - [ ] Benchmarks anonymisés
 - [ ] Conseils communautaires
 - [ ] Marketplace de templates
