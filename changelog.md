@@ -176,3 +176,15 @@ Ajout de la gestion de l'épargne
 - Gestion distincte du solde disponible et de l'épargne
 - Catégorie "Epargne" disponible pour les revenus (retraits) et les dépenses (dépôts)
 - Correction de la structure de la base de données pour permettre les catégories communes aux revenus et dépenses
+
+## V.0.9.0
+
+Ajout de l'analyse intelligente des dépenses
+
+- Implémentation de l'analyseur de dépenses avec détection d'anomalies
+- Calcul des tendances par catégorie avec analyse statistique
+- Ajout d'un nouvel onglet "Analyse" dans l'interface
+- Affichage des anomalies détectées avec scores et plages habituelles
+- Visualisation des tendances mensuelles par catégorie
+- Intégration de logs détaillés pour le suivi des analyses
+- Utilisation de numpy et scipy pour les calculs statistiques

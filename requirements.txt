@@ -1,9 +1,11 @@
-PyQt6>=6.4.0
-PyQt6-Qt6>=6.4.0
+PyQt6==6.6.1
+PyQt6-Qt6==6.6.1
 PyQt6-Charts>=6.4.0
 PyQt6-Charts-Qt6>=6.4.0
 PyQt6-QScintilla>=2.13.3
-PyQt6-sip>=13.4.0
+PyQt6-sip==13.6.0
 PyQt6-WebEngine>=6.4.0
 PyQt6-WebEngine-Qt6>=6.4.0
 PyQt6-QtQml>=6.4.0
+numpy==1.26.3
+scipy==1.11.4

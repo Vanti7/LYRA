@@ -12,6 +12,7 @@ from backend.models.category_model import CategoryModel
 from backend.models.transaction_model import TransactionModel, create_transactions_table
 from backend.models.chart_data import ChartDataProvider
 from backend.categories import create_categories_table
+from backend.analysis.spending_analyzer_model import SpendingAnalyzerModel
 
 
 class AllCategoriesModel(QAbstractListModel):
@@ -82,6 +83,7 @@ class ApplicationData(QObject):
         self._category_expense_model = CategoryModel(type_="depense")
         self._transaction_model = TransactionModel()
         self._chart_provider = ChartDataProvider()
+        self._spending_analyzer = SpendingAnalyzerModel()
         
         # Créer le modèle de toutes les catégories après les autres modèles
         self._all_categories_model = AllCategoriesModel(
@@ -149,6 +151,10 @@ class ApplicationData(QObject):
     @pyqtProperty('QVariant', constant=True)
     def allCategoriesModel(self):
         return self._all_categories_model
+
+    @pyqtProperty('QVariant', constant=True)
+    def spendingAnalyzer(self):
+        return self._spending_analyzer
 
     @pyqtProperty(float, notify=dataChanged)
     def totalIncome(self):

@@ -1,0 +1,14 @@
+1,Alimentation,depense
+2,Logement,depense
+3,Transports,depense
+4,"Santé",depense
+5,Loisirs,depense
+6,Abonnements,depense
+7,Achats,depense
+8,Investissements,depense
+9,Autres,depense
+10,Salaire,revenu
+11,Aides,revenu
+21,Sortie,depense
+22,tabac,depense
+25,Epargne,depense

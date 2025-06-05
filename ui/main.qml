@@ -280,6 +280,10 @@ ApplicationWindow {
                         text: qsTr("Catégories")
                         width: implicitWidth
                     }
+                    TabButton {
+                        text: qsTr("Analyse")
+                        width: implicitWidth
+                    }
                 }
 
                 // Contenu des onglets
@@ -322,6 +326,11 @@ ApplicationWindow {
                     CategoryManager {
                         incomeModel: applicationData ? applicationData.categoryIncomeModel : null
                         expenseModel: applicationData ? applicationData.categoryExpenseModel : null
+                    }
+
+                    // Onglet Analyse
+                    SpendingAnalysis {
+                        spendingAnalyzer: applicationData ? applicationData.spendingAnalyzer : null
                     }
                 }
             }
