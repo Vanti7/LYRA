@@ -1,0 +1,11 @@
+module Components
+CategoryDelegate 1.0 CategoryDelegate.qml
+SubcategoryDelegate 1.0 SubcategoryDelegate.qml
+CategoryManager 1.0 CategoryManager.qml
+TransactionForm 1.0 TransactionForm.qml
+TransactionDetails 1.0 TransactionDetails.qml
+SpendingAnalysis 1.0 SpendingAnalysis.qml
+BudgetCharts 1.0 BudgetCharts.qml
+Dialogs 1.0 Dialogs.qml
+ExpensesPieChart 1.0 ExpensesPieChart.qml
+BalanceChart 1.0 BalanceChart.qml 

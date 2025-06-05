@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import App 1.0
 
 ColumnLayout {
     id: root
@@ -55,6 +56,13 @@ ColumnLayout {
                 font.italic: true
             }
         }
+    }
+
+    // Éditeur de transaction
+    TransactionEditor {
+        id: transactionEditor
+        categoryModel: root.categoryModel
+        transactionModel: root.transactionModel
     }
 
     // Contenu principal
@@ -153,6 +161,13 @@ ColumnLayout {
                     }
 
                     Label {
+                        text: model.subcategory || ""
+                        Layout.preferredWidth: 150
+                        elide: Text.ElideRight
+                        color: "white"
+                    }
+
+                    Label {
                         text: (model.type === "income" ? "+" : "-") + model.amount.toFixed(2) + " €"
                         Layout.preferredWidth: 120
                         horizontalAlignment: Text.AlignRight
@@ -160,12 +175,34 @@ ColumnLayout {
                         font.bold: true
                     }
 
-                    Button {
-                        text: "×"
-                        Layout.preferredWidth: 30
-                        onClicked: {
-                            deleteConfirmDialog.transactionToDelete = model.id
-                            deleteConfirmDialog.open()
+                    // Boutons d'action
+                    RowLayout {
+                        spacing: 4
+                        Layout.preferredWidth: 70
+
+                        Button {
+                            text: "✎"
+                            Layout.preferredWidth: 30
+                            onClicked: {
+                                transactionEditor.open({
+                                    id: model.id,
+                                    date: model.date,
+                                    label: model.label,
+                                    amount: model.amount,
+                                    category: model.category,
+                                    subcategory: model.subcategory,
+                                    type: model.type
+                                })
+                            }
+                        }
+
+                        Button {
+                            text: "×"
+                            Layout.preferredWidth: 30
+                            onClicked: {
+                                deleteConfirmDialog.transactionToDelete = model.id
+                                deleteConfirmDialog.open()
+                            }
                         }
                     }
                 }

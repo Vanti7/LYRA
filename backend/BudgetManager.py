@@ -2,32 +2,35 @@ import sqlite3
 from datetime import datetime
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, pyqtProperty, QVariant
 from backend.db import get_connection, init_db
-from backend.models.income import Income
-from backend.models.expense import Expense
 from backend.categories import add_category, update_category, delete_category
 
 class BudgetManager(QObject):
     dataChanged = pyqtSignal()
-    transactionChanged = pyqtSignal()  # Nouveau signal pour les transactions
-    savingsChanged = pyqtSignal()  # Signal pour l'épargne
+    transactionChanged = pyqtSignal()
+    savingsChanged = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        # Initialize database and cache
         init_db()
-        self._incomes = []
-        self._expenses = []
+        self._transactions = []
         self._savings = self._get_savings()
         self._refresh_cache()
 
     def _refresh_cache(self):
-        # Load from models into internal cache
-        self._incomes = Income.all()
-        self._expenses = Expense.all()
+        """Rafraîchit le cache depuis la base de données."""
+        conn = get_connection()
+        c = conn.cursor()
+        c.execute("""
+            SELECT id, date, type, label, amount, category, subcategory, created_at, updated_at
+            FROM transactions
+            ORDER BY date DESC
+        """)
+        self._transactions = [dict(row) for row in c.fetchall()]
+        conn.close()
+        
         self._savings = self._get_savings()
-        # Notify UI
         self.dataChanged.emit()
-        self.transactionChanged.emit()  # Émettre le signal pour les transactions
+        self.transactionChanged.emit()
         self.savingsChanged.emit()
 
     def _get_savings(self):
@@ -50,28 +53,16 @@ class BudgetManager(QObject):
         finally:
             conn.close()
 
-    # ----- Slots exposed to QML -----
-
     @pyqtSlot(result=QVariant)
-    def get_incomes(self):
-        """Return list of incomes for QML."""
-        return self._incomes
-
-    @pyqtSlot(result=QVariant)
-    def get_expenses(self):
-        """Return list of expenses for QML."""
-        return self._expenses
-
-    @pyqtSlot(result=QVariant)
-    def get_savings(self):
-        """Return savings data for QML."""
-        return self._savings
+    def get_transactions(self):
+        """Return list of all transactions for QML."""
+        return self._transactions
 
     @pyqtSlot(str, float, str, str)
     def add_income(self, label, amount, category, date=None):
         try:
-            conn = sqlite3.connect('budget.db')
-            cursor = conn.cursor()
+            conn = get_connection()
+            c = conn.cursor()
             
             # Utiliser la date fournie ou la date actuelle
             if date:
@@ -79,7 +70,7 @@ class BudgetManager(QObject):
             else:
                 date_str = datetime.now().strftime('%Y-%m-%d')
                 
-            cursor.execute("""
+            c.execute("""
                 INSERT INTO transactions (date, type, label, amount, category)
                 VALUES (?, 'income', ?, ?, ?)
             """, (date_str, label, amount, category))
@@ -91,21 +82,11 @@ class BudgetManager(QObject):
         finally:
             conn.close()
 
-    @pyqtSlot(int, str, float, str)
-    def update_income(self, id_, label, amount, category):
-        Income.update(id_, label, amount, category)
-        self._refresh_cache()
-
-    @pyqtSlot(int)
-    def delete_income(self, id_):
-        Income.delete(id_)
-        self._refresh_cache()
-
     @pyqtSlot(str, float, str, str)
     def add_expense(self, label, amount, category, date=None):
         try:
-            conn = sqlite3.connect('budget.db')
-            cursor = conn.cursor()
+            conn = get_connection()
+            c = conn.cursor()
             
             # Utiliser la date fournie ou la date actuelle
             if date:
@@ -113,7 +94,7 @@ class BudgetManager(QObject):
             else:
                 date_str = datetime.now().strftime('%Y-%m-%d')
                 
-            cursor.execute("""
+            c.execute("""
                 INSERT INTO transactions (date, type, label, amount, category)
                 VALUES (?, 'expense', ?, ?, ?)
             """, (date_str, label, amount, category))
@@ -125,23 +106,13 @@ class BudgetManager(QObject):
         finally:
             conn.close()
 
-    @pyqtSlot(int, str, float, str)
-    def update_expense(self, id_, label, amount, category):
-        Expense.update(id_, label, amount, category)
-        self._refresh_cache()
-
-    @pyqtSlot(int)
-    def delete_expense(self, id_):
-        Expense.delete(id_)
-        self._refresh_cache()
-
     @pyqtSlot()
     def reset_data(self):
         """Clear all data from the transactions table."""
         try:
-            conn = sqlite3.connect('budget.db')
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM transactions")
+            conn = get_connection()
+            c = conn.cursor()
+            c.execute("DELETE FROM transactions")
             conn.commit()
             print("Données réinitialisées")
             self._refresh_cache()
@@ -153,15 +124,14 @@ class BudgetManager(QObject):
     @pyqtSlot(result=float)
     def get_total_income(self):
         try:
-            conn = sqlite3.connect('budget.db')
-            cursor = conn.cursor()
-            # Inclure tous les revenus sauf les retraits d'épargne
-            cursor.execute("""
+            conn = get_connection()
+            c = conn.cursor()
+            c.execute("""
                 SELECT SUM(amount) 
                 FROM transactions 
                 WHERE type = 'income'
             """)
-            total = cursor.fetchone()[0] or 0.0
+            total = c.fetchone()[0] or 0.0
             return float(total)
         except Exception as e:
             print(f"Erreur lors du calcul du total des revenus : {e}")
@@ -172,15 +142,14 @@ class BudgetManager(QObject):
     @pyqtSlot(result=float)
     def get_total_expenses(self):
         try:
-            conn = sqlite3.connect('budget.db')
-            cursor = conn.cursor()
-            # Inclure toutes les dépenses sauf les retraits d'épargne
-            cursor.execute("""
+            conn = get_connection()
+            c = conn.cursor()
+            c.execute("""
                 SELECT SUM(amount) 
                 FROM transactions 
                 WHERE type = 'expense'
             """)
-            total = cursor.fetchone()[0] or 0.0
+            total = c.fetchone()[0] or 0.0
             return float(total)
         except Exception as e:
             print(f"Erreur lors du calcul du total des dépenses : {e}")
@@ -192,9 +161,9 @@ class BudgetManager(QObject):
     def get_total_savings(self):
         """Calcule le total de l'épargne (dépôts - retraits)."""
         try:
-            conn = sqlite3.connect('budget.db')
-            cursor = conn.cursor()
-            cursor.execute("""
+            conn = get_connection()
+            c = conn.cursor()
+            c.execute("""
                 SELECT SUM(CASE 
                     WHEN type = 'income' THEN amount 
                     WHEN type = 'expense' THEN -amount 
@@ -202,7 +171,7 @@ class BudgetManager(QObject):
                 FROM transactions 
                 WHERE category = 'Epargne'
             """)
-            total = cursor.fetchone()[0] or 0.0
+            total = c.fetchone()[0] or 0.0
             return float(total)
         except Exception as e:
             print(f"Erreur lors du calcul du total de l'épargne : {e}")
@@ -216,12 +185,8 @@ class BudgetManager(QObject):
         return self.get_total_income() - self.get_total_expenses()
 
     @pyqtProperty(QVariant, notify=dataChanged)
-    def incomes(self):
-        return self._incomes
-
-    @pyqtProperty(QVariant, notify=dataChanged)
-    def expenses(self):
-        return self._expenses
+    def transactions(self):
+        return self._transactions
 
     @pyqtSlot(str, str)
     def add_category(self, name, type_):

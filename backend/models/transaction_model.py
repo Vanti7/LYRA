@@ -1,9 +1,10 @@
 from PyQt6.QtCore import Qt, QAbstractListModel, QModelIndex, pyqtSignal, pyqtSlot, QDateTime
 from datetime import datetime, timedelta
 import sqlite3
+from ..db import get_connection
 
 def create_transactions_table():
-    conn = sqlite3.connect('budget.db')
+    conn = get_connection()
     cursor = conn.cursor()
     
     cursor.execute("""
@@ -14,7 +15,9 @@ def create_transactions_table():
             label TEXT NOT NULL,
             amount REAL NOT NULL,
             category TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            subcategory TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     
@@ -22,14 +25,23 @@ def create_transactions_table():
     conn.close()
 
 class TransactionModel(QAbstractListModel):
+    ID_ROLE = Qt.ItemDataRole.UserRole + 1
+    DATE_ROLE = Qt.ItemDataRole.UserRole + 2
+    TYPE_ROLE = Qt.ItemDataRole.UserRole + 3
+    LABEL_ROLE = Qt.ItemDataRole.UserRole + 4
+    AMOUNT_ROLE = Qt.ItemDataRole.UserRole + 5
+    CATEGORY_ROLE = Qt.ItemDataRole.UserRole + 6
+    SUBCATEGORY_ROLE = Qt.ItemDataRole.UserRole + 7
+
     # Signal pour notifier les changements de données
     dataChanged = pyqtSignal()
     # Signal pour notifier la suppression d'une transaction
     transactionDeleted = pyqtSignal()
     
-    def __init__(self):
-        super().__init__()
-        self._transactions = []
+    def __init__(self, transaction_type=None, parent=None):
+        super().__init__(parent)
+        self._type = transaction_type
+        self._transactions = self._fetch_transactions()
         self._filter_text = ""
         self._type_filter = 0  # 0: All, 1: Income, 2: Expenses
         self._category_filter = ""
@@ -39,36 +51,57 @@ class TransactionModel(QAbstractListModel):
         create_transactions_table()  # Créer la table si elle n'existe pas
         self.refresh_data()
 
+    def _fetch_transactions(self):
+        conn = get_connection()
+        c = conn.cursor()
+        
+        query = """
+            SELECT id, date, type, label, amount, category, subcategory, created_at, updated_at
+            FROM transactions
+        """
+        
+        if self._type:
+            query += " WHERE type = ?"
+            c.execute(query, (self._type,))
+        else:
+            c.execute(query)
+            
+        rows = c.fetchall()
+        conn.close()
+        return [dict(row) for row in rows]
+
     def roleNames(self):
         return {
-            Qt.ItemDataRole.UserRole + 1: b'id',
-            Qt.ItemDataRole.UserRole + 2: b'date',
-            Qt.ItemDataRole.UserRole + 3: b'type',
-            Qt.ItemDataRole.UserRole + 4: b'label',
-            Qt.ItemDataRole.UserRole + 5: b'amount',
-            Qt.ItemDataRole.UserRole + 6: b'category'
+            self.ID_ROLE: b"id",
+            self.DATE_ROLE: b"date",
+            self.TYPE_ROLE: b"type",
+            self.LABEL_ROLE: b"label",
+            self.AMOUNT_ROLE: b"amount",
+            self.CATEGORY_ROLE: b"category",
+            self.SUBCATEGORY_ROLE: b"subcategory"
         }
 
-    def data(self, index, role):
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if not index.isValid():
             return None
 
-        if role == Qt.ItemDataRole.UserRole + 1:
-            return self._transactions[index.row()]['id']
-        elif role == Qt.ItemDataRole.UserRole + 2:
-            # Convertir la date en QDateTime pour QML
-            date_str = self._transactions[index.row()]['date']
-            date = datetime.strptime(date_str, '%Y-%m-%d')
-            return QDateTime(date)
-        elif role == Qt.ItemDataRole.UserRole + 3:
-            return self._transactions[index.row()]['type']
-        elif role == Qt.ItemDataRole.UserRole + 4:
-            return self._transactions[index.row()]['label']
-        elif role == Qt.ItemDataRole.UserRole + 5:
-            return self._transactions[index.row()]['amount']
-        elif role == Qt.ItemDataRole.UserRole + 6:
-            return self._transactions[index.row()]['category']
-
+        transaction = self._transactions[index.row()]
+        
+        if role == self.ID_ROLE:
+            return transaction["id"]
+        elif role == self.DATE_ROLE:
+            return transaction["date"]
+        elif role == self.TYPE_ROLE:
+            return transaction["type"]
+        elif role == self.LABEL_ROLE:
+            return transaction["label"]
+        elif role == self.AMOUNT_ROLE:
+            return transaction["amount"]
+        elif role == self.CATEGORY_ROLE:
+            return transaction["category"]
+        elif role == self.SUBCATEGORY_ROLE:
+            return transaction["subcategory"]
+        
         return None
 
     def rowCount(self, parent=QModelIndex()):
@@ -114,12 +147,12 @@ class TransactionModel(QAbstractListModel):
     def refresh_data(self):
         self.beginResetModel()
         
-        conn = sqlite3.connect('budget.db')
+        conn = get_connection()
         cursor = conn.cursor()
         
         # Construire la requête SQL avec les filtres
         query = """
-            SELECT id, date, type, label, amount, category
+            SELECT id, date, type, label, amount, category, subcategory
             FROM transactions
             WHERE 1=1
         """
@@ -150,7 +183,8 @@ class TransactionModel(QAbstractListModel):
                 'type': row[2],
                 'label': row[3],
                 'amount': row[4],
-                'category': row[5]
+                'category': row[5],
+                'subcategory': row[6]
             }
             for row in cursor.fetchall()
         ]
@@ -172,7 +206,7 @@ class TransactionModel(QAbstractListModel):
 
     @pyqtSlot(int)
     def removeTransaction(self, transaction_id):
-        conn = sqlite3.connect('budget.db')
+        conn = get_connection()
         cursor = conn.cursor()
         try:
             # Vérifier si la transaction existe avant de la supprimer
@@ -214,4 +248,84 @@ class TransactionModel(QAbstractListModel):
     def nextPage(self):
         if self._current_page < self.totalPages:
             self._current_page += 1
-            self.refresh_data() 
+            self.refresh_data()
+
+    @pyqtSlot()
+    def refresh(self):
+        self.beginResetModel()
+        self._transactions = self._fetch_transactions()
+        self.endResetModel()
+        self.dataChanged.emit()
+
+    @pyqtSlot(str, float, str, str)
+    def add(self, label, amount, category, subcategory=None):
+        conn = get_connection()
+        c = conn.cursor()
+        try:
+            c.execute("""
+                INSERT INTO transactions (date, type, label, amount, category, subcategory)
+                VALUES (date('now'), ?, ?, ?, ?, ?)
+            """, (self._type, label, amount, category, subcategory))
+            conn.commit()
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de l'ajout de la transaction : {e}")
+            return False
+        finally:
+            conn.close()
+
+    @pyqtSlot(int)
+    def delete(self, transaction_id):
+        conn = get_connection()
+        c = conn.cursor()
+        try:
+            c.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+            conn.commit()
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de la suppression de la transaction : {e}")
+            return False
+        finally:
+            conn.close()
+
+    @pyqtSlot(int, str, float, str, str)
+    def update(self, transaction_id, label, amount, category, subcategory=None):
+        """Met à jour une transaction existante."""
+        conn = get_connection()
+        c = conn.cursor()
+        try:
+            c.execute("""
+                UPDATE transactions 
+                SET label = ?, amount = ?, category = ?, subcategory = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (label, amount, category, subcategory, transaction_id))
+            conn.commit()
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de la mise à jour de la transaction : {e}")
+            return False
+        finally:
+            conn.close()
+
+    @pyqtSlot(int, str)
+    def update_date(self, transaction_id, new_date):
+        """Met à jour la date d'une transaction."""
+        conn = get_connection()
+        c = conn.cursor()
+        try:
+            c.execute("""
+                UPDATE transactions 
+                SET date = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (new_date, transaction_id))
+            conn.commit()
+            self.refresh()
+            return True
+        except Exception as e:
+            print(f"Erreur lors de la mise à jour de la date : {e}")
+            return False
+        finally:
+            conn.close() 

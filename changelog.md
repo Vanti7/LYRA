@@ -188,3 +188,14 @@ Ajout de l'analyse intelligente des dépenses
 - Visualisation des tendances mensuelles par catégorie
 - Intégration de logs détaillés pour le suivi des analyses
 - Utilisation de numpy et scipy pour les calculs statistiques
+
+## V.0.9.1
+
+Corrections et améliorations de l'interface QML
+
+- Correction de l'importation et de l'utilisation des composants QML
+- Amélioration de la structure des composants avec une meilleure organisation des modules
+- Correction des erreurs de chargement des composants BudgetCharts, TransactionForm et autres
+- Optimisation de la gestion des imports dans les fichiers QML
+- Standardisation de l'utilisation des composants à travers l'application
+- Correction des problèmes de namespace dans les composants imbriqués

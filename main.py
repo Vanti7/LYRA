@@ -5,14 +5,15 @@ os.environ["QT_QUICK_CONTROLS_STYLE"] = "Fusion"
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtQml import QQmlApplicationEngine
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, QAbstractListModel, Qt, pyqtSlot
+from PyQt6.QtQml import QQmlApplicationEngine, qmlRegisterType
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, QAbstractListModel, Qt, pyqtSlot, QDir
 from backend.BudgetManager import BudgetManager
 from backend.models.category_model import CategoryModel
 from backend.models.transaction_model import TransactionModel, create_transactions_table
 from backend.models.chart_data import ChartDataProvider
 from backend.categories import create_categories_table
 from backend.analysis.spending_analyzer_model import SpendingAnalyzerModel
+from backend.models.subcategory_model import SubcategoryModel
 
 
 class AllCategoriesModel(QAbstractListModel):
@@ -195,8 +196,16 @@ create_transactions_table()
 # Créer et exposer les données de l'application
 app_data = ApplicationData()
 
+# Définir le chemin des composants QML
+components_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui/components")
+engine.addImportPath(os.path.dirname(components_path))
+engine.addImportPath(components_path)
+
 # Exposer les données à QML
 engine.rootContext().setContextProperty("applicationData", app_data)
+
+# Enregistrer les types pour QML
+qmlRegisterType(SubcategoryModel, "App", 1, 0, "SubcategoryModel")
 
 # Charger le QML
 qml_url = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui/main.qml")

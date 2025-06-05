@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCharts
+import "." as Components
 
 Item {
     id: root
@@ -188,7 +189,7 @@ Item {
                 visible: hasValidData()
 
                 // Camembert des dépenses
-                ExpensesPieChart {
+                Components.ExpensesPieChart {
                     id: expensePieChart
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -198,7 +199,7 @@ Item {
                 }
 
                 // Graphique d'évolution du solde
-                BalanceChart {
+                Components.BalanceChart {
                     id: balanceChart
                     Layout.fillWidth: true
                     Layout.fillHeight: true

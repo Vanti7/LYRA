@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCharts
-import "components"
+import App 1.0
+import Components
 
 ApplicationWindow {
     id: root

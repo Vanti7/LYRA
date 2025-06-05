@@ -12,26 +12,55 @@ def init_db():
     """Initialize or migrate the database schema."""
     conn = get_connection()
     c = conn.cursor()
-    # Create incomes table with category and updated_at
+    
+    # Créer une table temporaire pour les transactions
     c.execute("""
-        CREATE TABLE IF NOT EXISTS incomes (
+        CREATE TABLE IF NOT EXISTS transactions_new (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL DEFAULT CURRENT_DATE,
+            type TEXT NOT NULL,  -- 'income' ou 'expense'
             label TEXT NOT NULL,
             amount REAL NOT NULL,
-            category TEXT, -- Nouvelle colonne pour la catégorie
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            category TEXT NOT NULL,
+            subcategory TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    # Create expenses table with category and updated_at
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS expenses (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            label TEXT NOT NULL,
-            amount REAL NOT NULL,
-            category TEXT, -- Nouvelle colonne pour la catégorie
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    
+    # Migrer les données des anciennes tables si elles existent
+    try:
+        # Migrer les revenus
+        c.execute("""
+            INSERT INTO transactions_new (date, type, label, amount, category, subcategory, created_at, updated_at)
+            SELECT COALESCE(updated_at, CURRENT_DATE) as date, 'income' as type, 
+                   label, amount, category, subcategory, 
+                   COALESCE(updated_at, CURRENT_TIMESTAMP) as created_at,
+                   COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
+            FROM incomes
+        """)
+        
+        # Migrer les dépenses
+        c.execute("""
+            INSERT INTO transactions_new (date, type, label, amount, category, subcategory, created_at, updated_at)
+            SELECT COALESCE(updated_at, CURRENT_DATE) as date, 'expense' as type,
+                   label, amount, category, subcategory,
+                   COALESCE(updated_at, CURRENT_TIMESTAMP) as created_at,
+                   COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
+            FROM expenses
+        """)
+    except sqlite3.OperationalError:
+        # Les tables n'existent pas encore, c'est normal pour une nouvelle installation
+        pass
+
+    # Supprimer les anciennes tables
+    c.execute("DROP TABLE IF EXISTS incomes")
+    c.execute("DROP TABLE IF EXISTS expenses")
+    
+    # Renommer la nouvelle table
+    c.execute("DROP TABLE IF EXISTS transactions")
+    c.execute("ALTER TABLE transactions_new RENAME TO transactions")
+    
     # Create savings table
     c.execute("""
         CREATE TABLE IF NOT EXISTS savings (
@@ -42,17 +71,26 @@ def init_db():
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    # Migration : ajout de la colonne category si manquante
-    for table in ('incomes', 'expenses'):
-        try:
-            c.execute(f"ALTER TABLE {table} ADD COLUMN category TEXT")
-        except sqlite3.OperationalError:
-            # La colonne existe déjà
-            pass
-        try:
-            c.execute(f"ALTER TABLE {table} ADD COLUMN updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
-        except sqlite3.OperationalError:
-            # La colonne existe déjà
-            pass
+    
+    # Create categories table
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            type TEXT NOT NULL -- 'revenu' ou 'depense'
+        )
+    """)
+    
+    # Create subcategories table
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS subcategories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            parent_category_id INTEGER NOT NULL,
+            FOREIGN KEY (parent_category_id) REFERENCES categories(id) ON DELETE CASCADE,
+            UNIQUE(name, parent_category_id)
+        )
+    """)
+    
     conn.commit()
     conn.close()
