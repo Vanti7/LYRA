@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import QtCharts
-import App 1.0
+import App
 import Components
 
 ApplicationWindow {
@@ -282,6 +283,10 @@ ApplicationWindow {
                         width: implicitWidth
                     }
                     TabButton {
+                        text: qsTr("Banques")
+                        width: implicitWidth
+                    }
+                    TabButton {
                         text: qsTr("Analyse")
                         width: implicitWidth
                     }
@@ -327,6 +332,328 @@ ApplicationWindow {
                     CategoryManager {
                         incomeModel: applicationData ? applicationData.categoryIncomeModel : null
                         expenseModel: applicationData ? applicationData.categoryExpenseModel : null
+                    }
+
+                    // Onglet Banques
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 16
+
+                            // En-tête
+                            Label {
+                                text: qsTr("Gestion Bancaire - GoCardless")
+                                font.pixelSize: 20
+                                font.bold: true
+                                color: "#FFFFFF"
+                            }
+
+                            // Indicateur de débogage
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 30
+                                color: "#FF4444"
+                                visible: true
+                                
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: "DEBUG: Interface bancaire chargée"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                }
+                            }
+
+                            // Section de configuration GoCardless
+                            GroupBox {
+                                title: qsTr("Connexion Bancaire GoCardless")
+                                Layout.fillWidth: true
+                                visible: true
+                                
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: 8
+
+                                    Label {
+                                        text: qsTr("🔒 Connexion bancaire via GoCardless")
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                    }
+
+                                    Label {
+                                        text: qsTr("Lyra utilise exclusivement l'API GoCardless pour l'intégration bancaire.")
+                                        color: "#CCCCCC"
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: "#333333"
+                                    }
+
+                                    Label {
+                                        text: qsTr("Configuration requise :")
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                    }
+
+                                    Label {
+                                        text: qsTr("1. Créez un compte sur https://manage.gocardless.com")
+                                        color: "#CCCCCC"
+                                        font.pixelSize: 12
+                                    }
+
+                                    Label {
+                                        text: qsTr("2. Obtenez votre token d'accès")
+                                        color: "#CCCCCC"
+                                        font.pixelSize: 12
+                                    }
+
+                                    Label {
+                                        text: qsTr("3. Créez un fichier .env avec GOCARDLESS_ACCESS_TOKEN=votre_token")
+                                        color: "#CCCCCC"
+                                        font.pixelSize: 12
+                                    }
+
+                                    Label {
+                                        text: qsTr("4. Redémarrez l'application")
+                                        color: "#CCCCCC"
+                                        font.pixelSize: 12
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: "#333333"
+                                    }
+
+                                    Label {
+                                        text: qsTr("Statut : ") + (applicationData && applicationData.bankManager && applicationData.bankManager.isConnected ? 
+                                              qsTr("Connecté") : qsTr("Token GoCardless requis"))
+                                        color: applicationData && applicationData.bankManager && applicationData.bankManager.isConnected ? 
+                                               "#4CAF50" : "#F44336"
+                                        font.bold: true
+                                    }
+
+                                    Label {
+                                        text: qsTr("Aucun mode démonstration - GoCardless uniquement")
+                                        color: "#FFA500"
+                                        font.pixelSize: 11
+                                        font.italic: true
+                                    }
+                                }
+                            }
+
+                            // Section de connexion bancaire
+                            GroupBox {
+                                title: qsTr("Connexion Bancaire")
+                                Layout.fillWidth: true
+                                
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: 12
+
+                                    // Sélection du pays
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        
+                                        Label {
+                                            text: qsTr("Pays :")
+                                            color: "#FFFFFF"
+                                        }
+                                        
+                                        ComboBox {
+                                            id: countryCombo
+                                            Layout.fillWidth: true
+                                            model: [
+                                                "France", "Allemagne", "Espagne", "Italie", "Pays-Bas",
+                                                "Belgique", "Autriche", "Finlande", "Norvège", "Suède",
+                                                "Danemark", "Portugal", "Pologne", "République Tchèque",
+                                                "Hongrie", "Slovaquie", "Slovénie", "Estonie", "Lettonie",
+                                                "Lituanie", "Malte", "Chypre", "Luxembourg", "Irlande",
+                                                "Royaume-Uni"
+                                            ]
+                                            currentIndex: 0
+                                            onCurrentTextChanged: {
+                                                if (applicationData && applicationData.bankManager) {
+                                                    applicationData.bankManager.loadBanks(currentText)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Sélection de la banque
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        
+                                        Label {
+                                            text: qsTr("Banque :")
+                                            color: "#FFFFFF"
+                                        }
+                                        
+                                        ComboBox {
+                                            id: bankCombo
+                                            Layout.fillWidth: true
+                                            model: []
+                                            enabled: model.length > 0
+                                            onCurrentTextChanged: {
+                                                if (currentText && applicationData && applicationData.bankManager) {
+                                                    applicationData.bankManager.selectBank(currentText)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Mise à jour de la liste des banques
+                                    Connections {
+                                        target: applicationData ? applicationData.bankManager : null
+                                        function onAvailableBanksChanged() {
+                                            if (applicationData && applicationData.bankManager) {
+                                                var banks = applicationData.bankManager.availableBanks
+                                                var bankNames = []
+                                                for (var i = 0; i < banks.length; i++) {
+                                                    bankNames.push(banks[i].name)
+                                                }
+                                                bankCombo.model = bankNames
+                                                console.log("Banques mises à jour dans l'interface:", bankNames.length)
+                                            }
+                                        }
+                                    }
+
+                                    // Bouton de connexion
+                                    Button {
+                                        text: qsTr("Se connecter à la banque")
+                                        Layout.fillWidth: true
+                                        enabled: bankCombo.currentText && applicationData && applicationData.bankManager && !applicationData.bankManager.isConnected
+                                        
+                                        onClicked: {
+                                            if (applicationData && applicationData.bankManager) {
+                                                applicationData.bankManager.connectToBank()
+                                            }
+                                        }
+                                    }
+
+                                    // Statut de connexion
+                                    Label {
+                                        text: applicationData && applicationData.bankManager && applicationData.bankManager.isConnected ? 
+                                              qsTr("✅ Connecté") : qsTr("❌ Non connecté")
+                                        color: applicationData && applicationData.bankManager && applicationData.bankManager.isConnected ? 
+                                               "#4CAF50" : "#F44336"
+                                        font.bold: true
+                                    }
+                                }
+                            }
+
+                            // Section des comptes
+                            GroupBox {
+                                title: qsTr("Comptes Bancaires")
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                visible: applicationData && applicationData.bankManager && applicationData.bankManager.isConnected
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: 12
+
+                                    // Liste des comptes
+                                    ListView {
+                                        id: accountsList
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        model: applicationData && applicationData.bankManager ? applicationData.bankManager.accountsModel : null
+                                        
+                                        delegate: Rectangle {
+                                            width: accountsList.width
+                                            height: 80
+                                            color: "#2C2C2C"
+                                            radius: 4
+                                            
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.margins: 12
+                                                spacing: 12
+
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 4
+
+                                                    Label {
+                                                        text: model.name || "Compte"
+                                                        color: "#FFFFFF"
+                                                        font.bold: true
+                                                    }
+
+                                                    Label {
+                                                        text: model.account_number || model.iban || ""
+                                                        color: "#CCCCCC"
+                                                        font.pixelSize: 12
+                                                    }
+
+                                                    Label {
+                                                        text: model.type || ""
+                                                        color: "#999999"
+                                                        font.pixelSize: 11
+                                                    }
+                                                }
+
+                                                ColumnLayout {
+                                                    Layout.alignment: Qt.AlignRight
+                                                    spacing: 4
+
+                                                    Label {
+                                                        text: (model.balance || 0).toFixed(2) + " €"
+                                                        color: "#FFFFFF"
+                                                        font.bold: true
+                                                        font.pixelSize: 16
+                                                    }
+
+                                                    Label {
+                                                        text: model.currency || "EUR"
+                                                        color: "#CCCCCC"
+                                                        font.pixelSize: 12
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Boutons d'action
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Button {
+                                            text: qsTr("Synchroniser les comptes")
+                                            Layout.fillWidth: true
+                                            enabled: applicationData && applicationData.bankManager && applicationData.bankManager.isConnected
+                                            
+                                            onClicked: {
+                                                if (applicationData && applicationData.bankManager) {
+                                                    applicationData.bankManager.syncAccounts()
+                                                }
+                                            }
+                                        }
+
+                                        Button {
+                                            text: qsTr("Importer les transactions")
+                                            Layout.fillWidth: true
+                                            enabled: applicationData && applicationData.bankManager && applicationData.bankManager.isConnected
+                                            
+                                            onClicked: {
+                                                if (applicationData && applicationData.bankManager) {
+                                                    applicationData.bankManager.importTransactions()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Onglet Analyse
