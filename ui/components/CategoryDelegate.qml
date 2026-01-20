@@ -7,7 +7,6 @@ Rectangle {
     height: 40
     color: "transparent"
     
-    required property var category
     required property string categoryName
     required property int categoryId
     signal removeClicked()
