@@ -199,3 +199,15 @@ Corrections et améliorations de l'interface QML
 - Optimisation de la gestion des imports dans les fichiers QML
 - Standardisation de l'utilisation des composants à travers l'application
 - Correction des problèmes de namespace dans les composants imbriqués
+
+## V.0.9.2
+
+Fusion des améliorations et corrections majeures
+
+- Ajout du système de chiffrement E2EE (AES-GCM) pour les données sensibles
+- Ajout de l'architecture de synchronisation avec protocole abstrait
+- Correction du bug d'affichage des catégories dans CategoryManager.qml
+- Simplification de CategoryDelegate.qml (retrait des propriétés inutilisées)
+- Nettoyage des imports QML inutiles
+- Ajout de la documentation complète de l'état du projet (ETAT_PROJET.md)
+- Préparation de l'infrastructure pour la synchronisation multi-plateformes
