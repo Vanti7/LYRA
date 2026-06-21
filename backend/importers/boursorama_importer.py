@@ -65,13 +65,15 @@ def ensure_transactions_schema(conn):
     """Garantit que la table `transactions` existe et possède les colonnes
     nécessaires à l'import bancaire.
 
-    On reproduit ici le `CREATE TABLE` d'origine (pour que l'import et la démo
-    CLI fonctionnent SANS dépendre de PyQt6 / transaction_model), puis on ajoute
-    les colonnes manquantes via `ALTER TABLE` — même pattern idempotent que
-    `backend/db.py`.
+    On reproduit ici le `CREATE TABLE` courant de `backend/db.py::init_db()`
+    (pour que l'import et la démo CLI fonctionnent SANS dépendre de PyQt6),
+    puis on ajoute les colonnes manquantes via `ALTER TABLE` — même pattern
+    idempotent que `backend/db.py`. Les `ALTER` couvrent aussi `subcategory`
+    et `updated_at` pour les bases créées par une version antérieure du
+    schéma (avant leur ajout dans le `CREATE TABLE` de base).
     """
     c = conn.cursor()
-    # Schéma de base, identique à transaction_model.create_transactions_table().
+    # Schéma de base, identique à backend/db.py::init_db().
     c.execute(
         """
         CREATE TABLE IF NOT EXISTS transactions (
@@ -81,7 +83,9 @@ def ensure_transactions_schema(conn):
             label TEXT NOT NULL,
             amount REAL NOT NULL,
             category TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            subcategory TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
         """
     )
@@ -91,6 +95,7 @@ def ensure_transactions_schema(conn):
     colonnes_import = {
         "merchant": "TEXT",
         "subcategory": "TEXT",
+        "updated_at": "TIMESTAMP",
         "expense_type": "TEXT",
         "balance": "REAL",
         "value_date": "TEXT",
