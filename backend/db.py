@@ -12,55 +12,75 @@ def init_db():
     """Initialize or migrate the database schema."""
     conn = get_connection()
     c = conn.cursor()
-    
-    # Créer une table temporaire pour les transactions
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS transactions_new (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT NOT NULL DEFAULT CURRENT_DATE,
-            type TEXT NOT NULL,  -- 'income' ou 'expense'
-            label TEXT NOT NULL,
-            amount REAL NOT NULL,
-            category TEXT NOT NULL,
-            subcategory TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    
-    # Migrer les données des anciennes tables si elles existent
-    try:
-        # Migrer les revenus
-        c.execute("""
-            INSERT INTO transactions_new (date, type, label, amount, category, subcategory, created_at, updated_at)
-            SELECT COALESCE(updated_at, CURRENT_DATE) as date, 'income' as type, 
-                   label, amount, category, subcategory, 
-                   COALESCE(updated_at, CURRENT_TIMESTAMP) as created_at,
-                   COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
-            FROM incomes
-        """)
-        
-        # Migrer les dépenses
-        c.execute("""
-            INSERT INTO transactions_new (date, type, label, amount, category, subcategory, created_at, updated_at)
-            SELECT COALESCE(updated_at, CURRENT_DATE) as date, 'expense' as type,
-                   label, amount, category, subcategory,
-                   COALESCE(updated_at, CURRENT_TIMESTAMP) as created_at,
-                   COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
-            FROM expenses
-        """)
-    except sqlite3.OperationalError:
-        # Les tables n'existent pas encore, c'est normal pour une nouvelle installation
-        pass
 
-    # Supprimer les anciennes tables
-    c.execute("DROP TABLE IF EXISTS incomes")
-    c.execute("DROP TABLE IF EXISTS expenses")
-    
-    # Renommer la nouvelle table
-    c.execute("DROP TABLE IF EXISTS transactions")
-    c.execute("ALTER TABLE transactions_new RENAME TO transactions")
-    
+    # La migration incomes/expenses -> transactions ne doit s'exécuter qu'une
+    # seule fois. Sans cette garde, chaque lancement de l'appli recréait une
+    # transactions_new vide (incomes/expenses n'existant plus) puis DROPpait
+    # la vraie table transactions, effaçant tout l'historique à chaque
+    # redémarrage. Cf BUGS.md.
+    c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('incomes', 'expenses')"
+    )
+    anciennes_tables = {row[0] for row in c.fetchall()}
+
+    if anciennes_tables:
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS transactions_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL DEFAULT CURRENT_DATE,
+                type TEXT NOT NULL,  -- 'income' ou 'expense'
+                label TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                subcategory TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        if 'incomes' in anciennes_tables:
+            c.execute("""
+                INSERT INTO transactions_new (date, type, label, amount, category, subcategory, created_at, updated_at)
+                SELECT COALESCE(updated_at, CURRENT_DATE) as date, 'income' as type,
+                       label, amount, category, subcategory,
+                       COALESCE(updated_at, CURRENT_TIMESTAMP) as created_at,
+                       COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
+                FROM incomes
+            """)
+            c.execute("DROP TABLE incomes")
+
+        if 'expenses' in anciennes_tables:
+            c.execute("""
+                INSERT INTO transactions_new (date, type, label, amount, category, subcategory, created_at, updated_at)
+                SELECT COALESCE(updated_at, CURRENT_DATE) as date, 'expense' as type,
+                       label, amount, category, subcategory,
+                       COALESCE(updated_at, CURRENT_TIMESTAMP) as created_at,
+                       COALESCE(updated_at, CURRENT_TIMESTAMP) as updated_at
+                FROM expenses
+            """)
+            c.execute("DROP TABLE expenses")
+
+        # À ce stade, transactions ne contient (au pire) que les anciennes
+        # données déjà migrées : on peut la remplacer sans rien perdre.
+        c.execute("DROP TABLE IF EXISTS transactions")
+        c.execute("ALTER TABLE transactions_new RENAME TO transactions")
+    else:
+        # Migration déjà faite (ou nouvelle installation) : on garantit juste
+        # l'existence de la table, sans jamais la recréer si elle est déjà là.
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL DEFAULT CURRENT_DATE,
+                type TEXT NOT NULL,
+                label TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                subcategory TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
     # Create savings table
     c.execute("""
         CREATE TABLE IF NOT EXISTS savings (

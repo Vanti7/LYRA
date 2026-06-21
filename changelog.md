@@ -1,5 +1,15 @@
 ## CHANGELOG
 
+## V.0.9.3
+
+Import automatisé des relevés bancaires Boursorama
+
+- Ajout de l'importeur `backend/importers/boursorama_importer.py` : lecture des exports Boursorama (XLSX/CSV, 12 colonnes), mapping vers `transactions`, idempotence par hash (date/libellé/montant/solde + index d'occurrence pour les opérations identiques le même jour)
+- Ajout du moteur de catégorisation par règles regex (`backend/categorization/rules_engine.py` + `rules.yaml`) : catégorie/sous-catégorie/type (fixe, variable, optimisable)
+- Extension de `backend/analysis/spending_analyzer.py` : détection des récurrences, des frais bancaires (impayés/agios/autres), des découverts et des pics de dépense
+- Ajout de `scripts/demo_import.py` (démo CLI) et de la suite de tests pytest associée
+- ✅ **CORRIGÉ** : `backend/db.py::init_db()` supprimait l'historique complet des transactions à chaque redémarrage de l'application (voir BUGS.md)
+
 ## v0.1.0 — Initialisation du projet
 
 Ajouté
