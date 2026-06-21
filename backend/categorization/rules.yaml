@@ -175,10 +175,27 @@ rules:
   # Restauration & livraison de repas
   # ---------------------------------------------------------------------------
   - name: "Restauration & livraison"
-    pattern: "UBER ?EATS|DELIVEROO|JUST EAT|MC ?DO|MC ?DONALD|BURGER KING|\\bKFC\\b|LE CHIQUITO|LE COUCOU|\\bON AIR\\b|RESTAURANT|BRASSERIE|\\bPIZZA"
+    pattern: "UBER ?EATS|DELIVEROO|JUST EAT|MC ?DO|MC ?DONALD|BURGER KING|\\bKFC\\b|LE CHIQUITO|LE COUCOU|\\bON AIR\\b|RESTAURANT|BRASSERIE|\\bPIZZA|AIRSHOPPEN|EAT LF GRPE|\\bEAT\\b"
     category: "Restauration"
     subcategory: "Resto & livraison"
     type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Achats divers
+  # ---------------------------------------------------------------------------
+  - name: "Achats (magasins divers)"
+    pattern: "FRANCE COQUE|\\bACTION\\b|\\bGIFI\\b|\\bZEEMAN\\b|\\bBABOU\\b"
+    category: "Achats"
+    subcategory: "Divers"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Remboursements / rétrocessions (crédits)
+  # ---------------------------------------------------------------------------
+  - name: "Remboursements / rétrocessions"
+    pattern: "\\bRETROC"
+    category: "Remboursements"
+    subcategory: "Rétrocession"
 
   # ---------------------------------------------------------------------------
   # Transports / Carburant / Auto
@@ -233,4 +250,9 @@ rules:
     pattern: "AGIOS|INTERETS DEBITEURS|INT DEBITEURS|COMMISSION INTERVENTION"
     category: "Frais bancaires"
     subcategory: "Agios"
+    type: "optimisable"
+  - name: "Autres frais bancaires"
+    pattern: "\\bBLING\\b"
+    category: "Frais bancaires"
+    subcategory: "Autres frais"
     type: "optimisable"

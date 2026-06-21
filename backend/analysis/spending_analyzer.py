@@ -282,12 +282,13 @@ class SpendingAnalyzer:
             total_impaye_count = 0
             total_impaye_amount = 0.0
             total_agios_amount = 0.0
+            total_autres_amount = 0.0
 
             for date, label, amount in cursor.fetchall():
                 mois = date[:7]
                 bloc = by_month.setdefault(mois, {
                     'impaye_count': 0, 'impaye_total': 0.0,
-                    'agios_total': 0.0, 'total': 0.0,
+                    'agios_total': 0.0, 'autres_total': 0.0, 'total': 0.0,
                 })
                 label_up = (label or '').upper()
                 est_impaye = bool(re.search(self._PATTERN_FRAIS_IMPAYE, label_up))
@@ -302,12 +303,10 @@ class SpendingAnalyzer:
                     bloc['agios_total'] += amount
                     total_agios_amount += amount
                 else:
-                    # Catégorisé 'Frais bancaires' sans motif précis : compté
-                    # comme impayé par défaut (cas le plus fréquent).
-                    bloc['impaye_count'] += 1
-                    bloc['impaye_total'] += amount
-                    total_impaye_count += 1
-                    total_impaye_amount += amount
+                    # Catégorisé 'Frais bancaires' sans motif d'impayé ni d'agios
+                    # (ex. frais divers) : bucket "autres", sans gonfler les impayés.
+                    bloc['autres_total'] += amount
+                    total_autres_amount += amount
 
                 bloc['total'] += amount
 
@@ -316,7 +315,8 @@ class SpendingAnalyzer:
                 'total_impaye_count': total_impaye_count,
                 'total_impaye_amount': total_impaye_amount,
                 'total_agios_amount': total_agios_amount,
-                'grand_total': total_impaye_amount + total_agios_amount,
+                'total_autres_amount': total_autres_amount,
+                'grand_total': total_impaye_amount + total_agios_amount + total_autres_amount,
             }
 
         finally:

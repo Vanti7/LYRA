@@ -124,14 +124,16 @@ def afficher_frais_bancaires(analyzer):
     if not frais["by_month"]:
         print("  Aucun frais bancaire détecté.")
         return
-    print(f"{'Mois':10} {'Impayés':>10} {'Montant':>16} {'Agios':>16}")
+    print(f"{'Mois':10} {'Impayés':>10} {'Montant':>16} {'Agios':>14} {'Autres':>14}")
     for mois, b in frais["by_month"].items():
         print(f"{mois:10} {b['impaye_count']:>10} "
-              f"{_euros(b['impaye_total']):>16} {_euros(b['agios_total']):>16}")
-    print("-" * 54)
+              f"{_euros(b['impaye_total']):>16} {_euros(b['agios_total']):>14} "
+              f"{_euros(b['autres_total']):>14}")
+    print("-" * 68)
     print(f"  Total frais d'impayés : {frais['total_impaye_count']} occurrence(s) "
           f"= {_euros(frais['total_impaye_amount'])}")
     print(f"  Total agios/intérêts  : {_euros(frais['total_agios_amount'])}")
+    print(f"  Total autres frais    : {_euros(frais['total_autres_amount'])}")
     print(f"  TOTAL FRAIS BANCAIRES : {_euros(frais['grand_total'])}")
 
 
