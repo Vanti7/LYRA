@@ -126,13 +126,26 @@ def test_idempotent_reimport(tmp_path):
     assert _compter(db) == 2
 
 
-def test_dedup_dans_le_meme_fichier(tmp_path):
+def test_occurrences_reelles_meme_jour_conservees(tmp_path):
     db = str(tmp_path / "t.db")
-    # Deux lignes strictement identiques -> une seule importée
+    # Deux lignes strictement identiques = deux vraies opérations le même jour
+    # (cas réel Boursorama : frais d'impayé répétés). On les CONSERVE.
     csv = _ecrire_csv(tmp_path / "e.csv", [_ligne(), _ligne()])
     resume = bi.import_file(csv, db_path=db)
-    assert resume["imported"] == 1
-    assert resume["skipped_duplicates"] == 1
+    assert resume["imported"] == 2
+    assert resume["skipped_duplicates"] == 0
+    assert _compter(db) == 2
+
+
+def test_idempotent_avec_occurrences_repetees(tmp_path):
+    db = str(tmp_path / "t.db")
+    # Même fichier contenant des répétitions : réimporté, rien n'est ajouté.
+    csv = _ecrire_csv(tmp_path / "e.csv", [_ligne(), _ligne(), _ligne()])
+    assert bi.import_file(csv, db_path=db)["imported"] == 3
+    r2 = bi.import_file(csv, db_path=db)
+    assert r2["imported"] == 0
+    assert r2["skipped_duplicates"] == 3
+    assert _compter(db) == 3
 
 
 def test_lignes_invalides_ignorees(tmp_path):

@@ -323,13 +323,25 @@ def import_file(path, db_path=DB_FILE, categorizer=None):
         }
 
         hashes_dans_fichier = set()
+        # Compteur d'occurrences par clé de base : Boursorama réutilise le même
+        # solde (fin de journée) sur toutes les lignes d'un jour, donc deux vraies
+        # opérations identiques le même jour partagent la même clé de base. On
+        # suffixe un index d'occurrence (#0, #1, ...) calculé dans l'ordre du
+        # fichier : on garde ainsi les répétitions réelles tout en restant
+        # idempotent au réimport (le même fichier régénère les mêmes index).
+        occurrences = {}
         for _, row in df.iterrows():
             tx = _row_to_transaction(row, categorizer)
             if tx is None:
                 resume["skipped_invalid"] += 1
                 continue
 
-            h = tx["import_hash"]
+            base = tx["import_hash"]
+            index = occurrences.get(base, 0)
+            occurrences[base] = index + 1
+            h = f"{base}#{index}"
+            tx["import_hash"] = h
+
             # Doublon : déjà en base OU déjà rencontré dans ce même fichier.
             if h in hashes_connus or h in hashes_dans_fichier:
                 resume["skipped_duplicates"] += 1

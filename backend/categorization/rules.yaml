@@ -139,6 +139,50 @@ rules:
     type: "optimisable"
 
   # ---------------------------------------------------------------------------
+  # Virements internes (entre comptes personnels) — pas une vraie dépense
+  # ---------------------------------------------------------------------------
+  - name: "Virements internes Olivanti <-> Florent"
+    pattern: "VIR INST.*(OLIVANTI|FLORENT)|(OLIVANTI|FLORENT).*VIR INST"
+    category: "Virements internes"
+    subcategory: "Compte à compte"
+
+  # ---------------------------------------------------------------------------
+  # Alimentation / Courses
+  # ---------------------------------------------------------------------------
+  - name: "Courses (grandes surfaces)"
+    pattern: "INTERMARCHE|E\\.?LECLERC|LECLERC|CARREFOUR|\\bLIDL\\b|\\bALDI\\b|AUCHAN|MONOPRIX|\\bCASINO\\b|SUPER ?U|\\bU EXPRESS\\b|FRANPRIX|\\bSPAR\\b|GRAND FRAIS|SOGEDI"
+    category: "Alimentation"
+    subcategory: "Courses"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Restauration & livraison de repas
+  # ---------------------------------------------------------------------------
+  - name: "Restauration & livraison"
+    pattern: "UBER ?EATS|DELIVEROO|JUST EAT|MC ?DO|MC ?DONALD|BURGER KING|\\bKFC\\b|LE CHIQUITO|LE COUCOU|\\bON AIR\\b|RESTAURANT|BRASSERIE|\\bPIZZA"
+    category: "Restauration"
+    subcategory: "Resto & livraison"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Transports / Carburant / Auto
+  # ---------------------------------------------------------------------------
+  - name: "Carburant & auto"
+    pattern: "\\bESSO\\b|TOTALENERGIES|TOTAL ENERGIES|\\bSHELL\\b|\\bBP\\b|FEU VERT|NORAUTO|MIDAS|\\bSTATION\\b|CARBURANT"
+    category: "Transports"
+    subcategory: "Carburant & auto"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Retraits espèces
+  # ---------------------------------------------------------------------------
+  - name: "Retraits espèces"
+    pattern: "RETRAIT DAB|RETRAIT ESPECES|\\bRETRAIT\\b"
+    category: "Retraits"
+    subcategory: "Espèces"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
   # Frais bancaires (alerte prioritaire — voir detect_bank_fees)
   # ---------------------------------------------------------------------------
   - name: "Frais de prélèvement impayé"
