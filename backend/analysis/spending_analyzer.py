@@ -182,7 +182,7 @@ class SpendingAnalyzer:
     # =======================================================================
 
     # Motifs des frais bancaires (alignés sur rules.yaml).
-    _PATTERN_FRAIS_IMPAYE = "FRAIS PRLV IMP|PRLV IMP|FRAIS .*IMPAYE"
+    _PATTERN_FRAIS_IMPAYE = "FRAIS PRLV IMP|PRLV IMP|FRAIS .*IMPAYE|FRAIS DE REJET|REJET DE PRELEVEMENT"
     _PATTERN_AGIOS = "AGIOS|INTERETS DEBITEURS|INT DEBITEURS|COMMISSION INTERVENTION"
 
     def detect_recurrences(self, min_months=3, cv_threshold=0.15):

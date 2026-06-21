@@ -90,6 +90,16 @@ rules:
     category: "Assurances"
     subcategory: "MSP"
     type: "fixe"
+  - name: "Assurance SB Assurances"
+    pattern: "SB ASSURANCES"
+    category: "Assurances"
+    subcategory: "SB Assurances"
+    type: "fixe"
+  - name: "Prévoyance (AMM)"
+    pattern: "AMM COT PREVOYANCE|COT PREVOYANCE"
+    category: "Assurances"
+    subcategory: "Prévoyance"
+    type: "fixe"
 
   # ---------------------------------------------------------------------------
   # Télécom
@@ -98,6 +108,12 @@ rules:
     pattern: "FREE ?MOBILE"
     category: "Télécom"
     subcategory: "Free Mobile"
+    type: "optimisable"
+  - name: "Télécom Free (Freebox)"
+    field: "marchand"
+    pattern: "^FREE$"
+    category: "Télécom"
+    subcategory: "Freebox"
     type: "optimisable"
 
   # ---------------------------------------------------------------------------
@@ -150,7 +166,7 @@ rules:
   # Alimentation / Courses
   # ---------------------------------------------------------------------------
   - name: "Courses (grandes surfaces)"
-    pattern: "INTERMARCHE|E\\.?LECLERC|LECLERC|CARREFOUR|\\bLIDL\\b|\\bALDI\\b|AUCHAN|MONOPRIX|\\bCASINO\\b|SUPER ?U|\\bU EXPRESS\\b|FRANPRIX|\\bSPAR\\b|GRAND FRAIS|SOGEDI"
+    pattern: "INTERMARCHE|E\\.?LECLERC|LECLERC|CARREFOUR|\\bLIDL\\b|\\bALDI\\b|AUCHAN|MONOPRIX|\\bCASINO\\b|SUPER ?U|\\bU EXPRESS\\b|FRANPRIX|\\bSPAR\\b|GRAND FRAIS|SOGEDI|COCCINELLE"
     category: "Alimentation"
     subcategory: "Courses"
     type: "variable"
@@ -168,10 +184,33 @@ rules:
   # Transports / Carburant / Auto
   # ---------------------------------------------------------------------------
   - name: "Carburant & auto"
-    pattern: "\\bESSO\\b|TOTALENERGIES|TOTAL ENERGIES|\\bSHELL\\b|\\bBP\\b|FEU VERT|NORAUTO|MIDAS|\\bSTATION\\b|CARBURANT"
+    pattern: "\\bESSO\\b|TOTALENERGIES|TOTAL ENERGIES|\\bSHELL\\b|\\bBP\\b|FEU VERT|NORAUTO|MIDAS|\\bSTATION\\b|CARBURANT|ELEPHANT BLEU"
     category: "Transports"
     subcategory: "Carburant & auto"
     type: "variable"
+  - name: "VTC / Uber (hors livraison)"
+    pattern: "\\bUBER\\b"
+    category: "Transports"
+    subcategory: "VTC"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Sorties / Bars
+  # ---------------------------------------------------------------------------
+  - name: "Sorties / Bars"
+    pattern: "BLUE IN GREEN|DAILYN|IT ARRAS|NICOLE MOUDABER|\\bPHENIX\\b|LE SPOT|ESTAMINET|LE POT COMMUN|MIDI MINUIT|GLOBE BRAND|LAPER SC|CAFE PAUL|\\bLE HIT\\b|V-?BRAND"
+    category: "Sorties"
+    subcategory: "Bars"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Loisirs
+  # ---------------------------------------------------------------------------
+  - name: "Loisirs (sport, jeux)"
+    pattern: "FITNESS PARK|\\bBASIC FIT\\b|INSTANT GAMING|STEAM GAMES|\\bSTEAM\\b"
+    category: "Loisirs"
+    subcategory: "Sport & jeux"
+    type: "optimisable"
 
   # ---------------------------------------------------------------------------
   # Retraits espèces
@@ -185,8 +224,8 @@ rules:
   # ---------------------------------------------------------------------------
   # Frais bancaires (alerte prioritaire — voir detect_bank_fees)
   # ---------------------------------------------------------------------------
-  - name: "Frais de prélèvement impayé"
-    pattern: "FRAIS PRLV IMP|PRLV IMP|FRAIS .*IMPAYE"
+  - name: "Frais de prélèvement impayé / rejet"
+    pattern: "FRAIS PRLV IMP|PRLV IMP|FRAIS .*IMPAYE|FRAIS DE REJET|REJET DE PRELEVEMENT"
     category: "Frais bancaires"
     subcategory: "Frais d'impayé"
     type: "optimisable"
