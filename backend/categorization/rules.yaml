@@ -1,0 +1,258 @@
+# =============================================================================
+# Règles de catégorisation LYRA
+#
+# Chaque règle associe un motif (regex) repéré dans le libellé et/ou le marchand
+# d'une transaction à une catégorie, une sous-catégorie et un "type" parmi :
+#   - fixe        : dépense récurrente au montant stable (loyer, crédits...)
+#   - variable    : récurrente mais montant fluctuant (énergie, eau...)
+#   - optimisable : dépense qu'on peut réduire/renégocier/résilier (abos...)
+#
+# Champs d'une règle :
+#   pattern     (obligatoire) : expression régulière, insensible à la casse
+#   category    (obligatoire) : catégorie cible
+#   subcategory (optionnel)   : sous-catégorie
+#   type        (optionnel)   : fixe | variable | optimisable (vide pour les revenus)
+#   field       (optionnel)   : libelle | marchand | both (défaut : both)
+#   name        (optionnel)   : libellé lisible de la règle
+#
+# L'ordre compte : la PREMIÈRE règle qui matche gagne. Place les motifs
+# spécifiques avant les motifs génériques.
+# =============================================================================
+
+default_category: "Non catégorisé"
+
+rules:
+  # ---------------------------------------------------------------------------
+  # Revenus
+  # ---------------------------------------------------------------------------
+  - name: "Salaire Cyllene"
+    pattern: "CYLLENE"
+    category: "Salaire"
+    subcategory: "Cyllene"
+
+  # ---------------------------------------------------------------------------
+  # Logement
+  # ---------------------------------------------------------------------------
+  - name: "Loyer SCI BMB"
+    pattern: "SCI ?BMB"
+    category: "Logement"
+    subcategory: "Loyer"
+    type: "fixe"
+
+  # ---------------------------------------------------------------------------
+  # Crédits
+  # ---------------------------------------------------------------------------
+  - name: "Crédit Cofidis"
+    pattern: "COFIDIS"
+    category: "Crédits"
+    subcategory: "Cofidis"
+    type: "fixe"
+  - name: "Crédit auto Socram"
+    pattern: "SOCRAM"
+    category: "Crédits"
+    subcategory: "Crédit auto"
+    type: "fixe"
+  - name: "Crédit FLOA"
+    pattern: "FLOA"
+    category: "Crédits"
+    subcategory: "FLOA"
+    type: "fixe"
+
+  # ---------------------------------------------------------------------------
+  # Énergie / Eau
+  # ---------------------------------------------------------------------------
+  - name: "Énergie Octopus (élec + gaz)"
+    pattern: "OCTOPUS"
+    category: "Énergie"
+    subcategory: "Électricité & Gaz"
+    type: "variable"
+  - name: "Eau Veolia / SEGA"
+    pattern: "VEOLIA|\\bSEGA\\b"
+    category: "Eau"
+    subcategory: "Eau"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Assurances / Mutuelle
+  # ---------------------------------------------------------------------------
+  - name: "Assurance MACIF"
+    pattern: "MACIF"
+    category: "Assurances"
+    subcategory: "MACIF"
+    type: "fixe"
+  - name: "Épargne/Assurance Mutavie"
+    pattern: "MUTAVIE"
+    category: "Assurances"
+    subcategory: "Mutavie"
+    type: "fixe"
+  - name: "Mutuelle MSP"
+    pattern: "\\bMSP\\b"
+    category: "Assurances"
+    subcategory: "MSP"
+    type: "fixe"
+  - name: "Assurance SB Assurances"
+    pattern: "SB ASSURANCES"
+    category: "Assurances"
+    subcategory: "SB Assurances"
+    type: "fixe"
+  - name: "Prévoyance (AMM)"
+    pattern: "AMM COT PREVOYANCE|COT PREVOYANCE"
+    category: "Assurances"
+    subcategory: "Prévoyance"
+    type: "fixe"
+
+  # ---------------------------------------------------------------------------
+  # Télécom
+  # ---------------------------------------------------------------------------
+  - name: "Télécom Free Mobile"
+    pattern: "FREE ?MOBILE"
+    category: "Télécom"
+    subcategory: "Free Mobile"
+    type: "optimisable"
+  - name: "Télécom Free (Freebox)"
+    field: "marchand"
+    pattern: "^FREE$"
+    category: "Télécom"
+    subcategory: "Freebox"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Abonnements numériques
+  # ---------------------------------------------------------------------------
+  - name: "Abo Apple"
+    pattern: "APPLE\\.COM|\\bAPPLE\\b|ITUNES"
+    category: "Abonnements"
+    subcategory: "Apple"
+    type: "optimisable"
+  - name: "Abo Microsoft"
+    pattern: "MICROSOFT|MSFT"
+    category: "Abonnements"
+    subcategory: "Microsoft"
+    type: "optimisable"
+  - name: "Abo Claude.ai (Anthropic)"
+    pattern: "CLAUDE\\.AI|ANTHROPIC"
+    category: "Abonnements"
+    subcategory: "Claude.ai"
+    type: "optimisable"
+  - name: "Abo Disney+"
+    pattern: "DISNEY"
+    category: "Abonnements"
+    subcategory: "Disney+"
+    type: "optimisable"
+  - name: "Abo Spotify"
+    pattern: "SPOTIFY"
+    category: "Abonnements"
+    subcategory: "Spotify"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Tabac / Vape
+  # ---------------------------------------------------------------------------
+  - name: "Tabac / Vape Vapotithèque"
+    pattern: "VAPOTITHEQUE|VAPOTITH|\\bVAPE\\b|TABAC|CIVETTE"
+    category: "Tabac/Vape"
+    subcategory: "Vapotithèque"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Virements internes (entre comptes personnels) — pas une vraie dépense
+  # ---------------------------------------------------------------------------
+  - name: "Virements internes Olivanti <-> Florent"
+    pattern: "VIR INST.*(OLIVANTI|FLORENT)|(OLIVANTI|FLORENT).*VIR INST"
+    category: "Virements internes"
+    subcategory: "Compte à compte"
+
+  # ---------------------------------------------------------------------------
+  # Alimentation / Courses
+  # ---------------------------------------------------------------------------
+  - name: "Courses (grandes surfaces)"
+    pattern: "INTERMARCHE|E\\.?LECLERC|LECLERC|CARREFOUR|\\bLIDL\\b|\\bALDI\\b|AUCHAN|MONOPRIX|\\bCASINO\\b|SUPER ?U|\\bU EXPRESS\\b|FRANPRIX|\\bSPAR\\b|GRAND FRAIS|SOGEDI|COCCINELLE"
+    category: "Alimentation"
+    subcategory: "Courses"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Restauration & livraison de repas
+  # ---------------------------------------------------------------------------
+  - name: "Restauration & livraison"
+    pattern: "UBER ?EATS|DELIVEROO|JUST EAT|MC ?DO|MC ?DONALD|BURGER KING|\\bKFC\\b|LE CHIQUITO|LE COUCOU|\\bON AIR\\b|RESTAURANT|BRASSERIE|\\bPIZZA|AIRSHOPPEN|EAT LF GRPE|\\bEAT\\b"
+    category: "Restauration"
+    subcategory: "Resto & livraison"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Achats divers
+  # ---------------------------------------------------------------------------
+  - name: "Achats (magasins divers)"
+    pattern: "FRANCE COQUE|\\bACTION\\b|\\bGIFI\\b|\\bZEEMAN\\b|\\bBABOU\\b"
+    category: "Achats"
+    subcategory: "Divers"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Remboursements / rétrocessions (crédits)
+  # ---------------------------------------------------------------------------
+  - name: "Remboursements / rétrocessions"
+    pattern: "\\bRETROC"
+    category: "Remboursements"
+    subcategory: "Rétrocession"
+
+  # ---------------------------------------------------------------------------
+  # Transports / Carburant / Auto
+  # ---------------------------------------------------------------------------
+  - name: "Carburant & auto"
+    pattern: "\\bESSO\\b|TOTALENERGIES|TOTAL ENERGIES|\\bSHELL\\b|\\bBP\\b|FEU VERT|NORAUTO|MIDAS|\\bSTATION\\b|CARBURANT|ELEPHANT BLEU"
+    category: "Transports"
+    subcategory: "Carburant & auto"
+    type: "variable"
+  - name: "VTC / Uber (hors livraison)"
+    pattern: "\\bUBER\\b"
+    category: "Transports"
+    subcategory: "VTC"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Sorties / Bars
+  # ---------------------------------------------------------------------------
+  - name: "Sorties / Bars"
+    pattern: "BLUE IN GREEN|DAILYN|IT ARRAS|NICOLE MOUDABER|\\bPHENIX\\b|LE SPOT|ESTAMINET|LE POT COMMUN|MIDI MINUIT|GLOBE BRAND|LAPER SC|CAFE PAUL|\\bLE HIT\\b|V-?BRAND"
+    category: "Sorties"
+    subcategory: "Bars"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Loisirs
+  # ---------------------------------------------------------------------------
+  - name: "Loisirs (sport, jeux)"
+    pattern: "FITNESS PARK|\\bBASIC FIT\\b|INSTANT GAMING|STEAM GAMES|\\bSTEAM\\b"
+    category: "Loisirs"
+    subcategory: "Sport & jeux"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Retraits espèces
+  # ---------------------------------------------------------------------------
+  - name: "Retraits espèces"
+    pattern: "RETRAIT DAB|RETRAIT ESPECES|\\bRETRAIT\\b"
+    category: "Retraits"
+    subcategory: "Espèces"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Frais bancaires (alerte prioritaire — voir detect_bank_fees)
+  # ---------------------------------------------------------------------------
+  - name: "Frais de prélèvement impayé / rejet"
+    pattern: "FRAIS PRLV IMP|PRLV IMP|FRAIS .*IMPAYE|FRAIS DE REJET|REJET DE PRELEVEMENT"
+    category: "Frais bancaires"
+    subcategory: "Frais d'impayé"
+    type: "optimisable"
+  - name: "Agios / intérêts débiteurs"
+    pattern: "AGIOS|INTERETS DEBITEURS|INT DEBITEURS|COMMISSION INTERVENTION"
+    category: "Frais bancaires"
+    subcategory: "Agios"
+    type: "optimisable"
+  - name: "Autres frais bancaires"
+    pattern: "\\bBLING\\b"
+    category: "Frais bancaires"
+    subcategory: "Autres frais"
+    type: "optimisable"
