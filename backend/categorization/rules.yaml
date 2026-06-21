@@ -1,0 +1,153 @@
+# =============================================================================
+# Règles de catégorisation LYRA
+#
+# Chaque règle associe un motif (regex) repéré dans le libellé et/ou le marchand
+# d'une transaction à une catégorie, une sous-catégorie et un "type" parmi :
+#   - fixe        : dépense récurrente au montant stable (loyer, crédits...)
+#   - variable    : récurrente mais montant fluctuant (énergie, eau...)
+#   - optimisable : dépense qu'on peut réduire/renégocier/résilier (abos...)
+#
+# Champs d'une règle :
+#   pattern     (obligatoire) : expression régulière, insensible à la casse
+#   category    (obligatoire) : catégorie cible
+#   subcategory (optionnel)   : sous-catégorie
+#   type        (optionnel)   : fixe | variable | optimisable (vide pour les revenus)
+#   field       (optionnel)   : libelle | marchand | both (défaut : both)
+#   name        (optionnel)   : libellé lisible de la règle
+#
+# L'ordre compte : la PREMIÈRE règle qui matche gagne. Place les motifs
+# spécifiques avant les motifs génériques.
+# =============================================================================
+
+default_category: "Non catégorisé"
+
+rules:
+  # ---------------------------------------------------------------------------
+  # Revenus
+  # ---------------------------------------------------------------------------
+  - name: "Salaire Cyllene"
+    pattern: "CYLLENE"
+    category: "Salaire"
+    subcategory: "Cyllene"
+
+  # ---------------------------------------------------------------------------
+  # Logement
+  # ---------------------------------------------------------------------------
+  - name: "Loyer SCI BMB"
+    pattern: "SCI ?BMB"
+    category: "Logement"
+    subcategory: "Loyer"
+    type: "fixe"
+
+  # ---------------------------------------------------------------------------
+  # Crédits
+  # ---------------------------------------------------------------------------
+  - name: "Crédit Cofidis"
+    pattern: "COFIDIS"
+    category: "Crédits"
+    subcategory: "Cofidis"
+    type: "fixe"
+  - name: "Crédit auto Socram"
+    pattern: "SOCRAM"
+    category: "Crédits"
+    subcategory: "Crédit auto"
+    type: "fixe"
+  - name: "Crédit FLOA"
+    pattern: "FLOA"
+    category: "Crédits"
+    subcategory: "FLOA"
+    type: "fixe"
+
+  # ---------------------------------------------------------------------------
+  # Énergie / Eau
+  # ---------------------------------------------------------------------------
+  - name: "Énergie Octopus (élec + gaz)"
+    pattern: "OCTOPUS"
+    category: "Énergie"
+    subcategory: "Électricité & Gaz"
+    type: "variable"
+  - name: "Eau Veolia / SEGA"
+    pattern: "VEOLIA|\\bSEGA\\b"
+    category: "Eau"
+    subcategory: "Eau"
+    type: "variable"
+
+  # ---------------------------------------------------------------------------
+  # Assurances / Mutuelle
+  # ---------------------------------------------------------------------------
+  - name: "Assurance MACIF"
+    pattern: "MACIF"
+    category: "Assurances"
+    subcategory: "MACIF"
+    type: "fixe"
+  - name: "Épargne/Assurance Mutavie"
+    pattern: "MUTAVIE"
+    category: "Assurances"
+    subcategory: "Mutavie"
+    type: "fixe"
+  - name: "Mutuelle MSP"
+    pattern: "\\bMSP\\b"
+    category: "Assurances"
+    subcategory: "MSP"
+    type: "fixe"
+
+  # ---------------------------------------------------------------------------
+  # Télécom
+  # ---------------------------------------------------------------------------
+  - name: "Télécom Free Mobile"
+    pattern: "FREE ?MOBILE"
+    category: "Télécom"
+    subcategory: "Free Mobile"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Abonnements numériques
+  # ---------------------------------------------------------------------------
+  - name: "Abo Apple"
+    pattern: "APPLE\\.COM|\\bAPPLE\\b|ITUNES"
+    category: "Abonnements"
+    subcategory: "Apple"
+    type: "optimisable"
+  - name: "Abo Microsoft"
+    pattern: "MICROSOFT|MSFT"
+    category: "Abonnements"
+    subcategory: "Microsoft"
+    type: "optimisable"
+  - name: "Abo Claude.ai (Anthropic)"
+    pattern: "CLAUDE\\.AI|ANTHROPIC"
+    category: "Abonnements"
+    subcategory: "Claude.ai"
+    type: "optimisable"
+  - name: "Abo Disney+"
+    pattern: "DISNEY"
+    category: "Abonnements"
+    subcategory: "Disney+"
+    type: "optimisable"
+  - name: "Abo Spotify"
+    pattern: "SPOTIFY"
+    category: "Abonnements"
+    subcategory: "Spotify"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Tabac / Vape
+  # ---------------------------------------------------------------------------
+  - name: "Tabac / Vape Vapotithèque"
+    pattern: "VAPOTITHEQUE|VAPOTITH|\\bVAPE\\b|TABAC|CIVETTE"
+    category: "Tabac/Vape"
+    subcategory: "Vapotithèque"
+    type: "optimisable"
+
+  # ---------------------------------------------------------------------------
+  # Frais bancaires (alerte prioritaire — voir detect_bank_fees)
+  # ---------------------------------------------------------------------------
+  - name: "Frais de prélèvement impayé"
+    pattern: "FRAIS PRLV IMP|PRLV IMP|FRAIS .*IMPAYE"
+    category: "Frais bancaires"
+    subcategory: "Frais d'impayé"
+    type: "optimisable"
+  - name: "Agios / intérêts débiteurs"
+    pattern: "AGIOS|INTERETS DEBITEURS|INT DEBITEURS|COMMISSION INTERVENTION"
+    category: "Frais bancaires"
+    subcategory: "Agios"
+    type: "optimisable"
