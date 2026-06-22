@@ -28,6 +28,17 @@ export interface NewTransaction {
   date?: string
 }
 
+export interface CategoryAmount {
+  category: string
+  total: number
+}
+
+export interface MonthlyFlow {
+  month: string // 'YYYY-MM'
+  income: number
+  expense: number
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -49,4 +60,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(tx),
     }),
+  getExpensesByCategory: () => request<CategoryAmount[]>('/api/analysis/expenses-by-category'),
+  getMonthlyFlows: (months = 6) =>
+    request<MonthlyFlow[]>(`/api/analysis/monthly-flows?months=${months}`),
 }

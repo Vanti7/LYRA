@@ -1,5 +1,15 @@
 ## CHANGELOG
 
+## V.0.9.9
+
+Graphiques d'analyse (API + front)
+
+- API : `AnalysisService` (Python pur) + endpoints `GET /api/analysis/expenses-by-category` et `GET /api/analysis/monthly-flows?months=N`, testés
+- Front : section graphiques au style midnight blue — **donut** « Dépenses par catégorie » (top 6 + Autres, légende avec %/montant, total au centre) et **histogramme** « Flux mensuels » revenus/dépenses sur 6 mois, via Recharts, tooltips sombres
+- Couleurs de catégorie déterministes (cohérentes avec la liste des transactions) ; rafraîchissement auto des graphiques à l'ajout d'une transaction
+- Recharts chargé en `lazy` (chunk séparé) pour garder le bundle initial léger (~161 kB)
+- Ajout de la dépendance `recharts`
+
 ## V.0.9.8
 
 Identité visuelle premium du front web (DA « Cosmic Premium »)

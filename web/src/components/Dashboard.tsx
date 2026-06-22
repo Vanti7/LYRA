@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, lazy, Suspense, type FormEvent, type ReactNode } from 'react'
 import {
   TrendingUp,
   TrendingDown,
@@ -9,6 +9,9 @@ import {
   Receipt,
 } from 'lucide-react'
 import { api, type Summary, type Transaction } from '../api/client'
+
+// Recharts est lourd : on le charge à la demande (chunk séparé).
+const Analytics = lazy(() => import('./Charts'))
 
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const card = 'rounded-2xl border border-indigo-200/[0.08] bg-white/[0.04] backdrop-blur-xl'
@@ -30,6 +33,7 @@ export default function Dashboard() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
 
   async function refresh() {
     try {
@@ -42,6 +46,11 @@ export default function Dashboard() {
     } finally {
       setLoading(false)
     }
+  }
+
+  function handleChanged() {
+    refresh()
+    setReloadKey((k) => k + 1)
   }
 
   useEffect(() => {
@@ -63,7 +72,10 @@ export default function Dashboard() {
 
         <Hero summary={summary} loading={loading} />
         <StatRow summary={summary} loading={loading} />
-        <AddTransactionForm onAdded={refresh} />
+        <Suspense fallback={<div className={`${card} h-64 animate-pulse`} />}>
+          <Analytics reloadKey={reloadKey} />
+        </Suspense>
+        <AddTransactionForm onAdded={handleChanged} />
         <Activity transactions={transactions} loading={loading} />
       </main>
     </div>
