@@ -144,3 +144,7 @@ data.json
 *.db
 *.sqlite
 *.sqlite3
+
+# Le front web a un dossier de SOURCES web/src/lib qui ne doit PAS être ignoré
+# par la règle Python "lib/" ci-dessus (packaging).
+!web/src/lib/
