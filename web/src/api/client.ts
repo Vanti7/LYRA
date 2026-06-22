@@ -1,0 +1,52 @@
+// Client API typé vers le backend FastAPI.
+// L'URL de base est configurable via VITE_API_URL (.env), défaut localhost:8000.
+
+const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+
+export interface Summary {
+  total_income: number
+  total_expenses: number
+  balance: number
+  total_savings: number
+}
+
+export interface Transaction {
+  id: number
+  date: string
+  type: 'income' | 'expense'
+  label: string
+  amount: number
+  category: string
+  subcategory?: string | null
+}
+
+export interface NewTransaction {
+  type: 'income' | 'expense'
+  label: string
+  amount: number
+  category: string
+  date?: string
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  })
+  if (!res.ok) {
+    const detail = await res.text()
+    throw new Error(`${res.status} ${res.statusText} — ${detail}`)
+  }
+  return res.json() as Promise<T>
+}
+
+export const api = {
+  health: () => request<{ status: string }>('/api/health'),
+  getSummary: () => request<Summary>('/api/summary'),
+  getTransactions: () => request<Transaction[]>('/api/transactions'),
+  createTransaction: (tx: NewTransaction) =>
+    request<Summary>('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify(tx),
+    }),
+}

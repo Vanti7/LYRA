@@ -1,5 +1,15 @@
 ## CHANGELOG
 
+## V.0.9.6
+
+Front web React (Vite + PWA) — Phase 1
+
+- Ajout du projet front `web/` : React 18 + TypeScript + Vite 6 + Tailwind CSS v4 + vite-plugin-pwa
+- Tableau de bord responsive (mobile-first) consommant l'API : cartes de synthèse (revenus/dépenses/solde/épargne), formulaire d'ajout de transaction, liste des transactions
+- Client API typé (`web/src/api/client.ts`) ; thème sombre repris de l'app desktop (#1E1E1E / #4CAF50 / #F44336)
+- PWA installable : manifest + service worker générés au build
+- Build de production validé (`npm run build`)
+
 ## V.0.9.5
 
 API web FastAPI (scaffold) — début Phase 1 de la migration web
