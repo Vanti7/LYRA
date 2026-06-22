@@ -1,34 +1,71 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, type NewTransaction, type Summary, type Transaction } from '../api/client'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  api,
+  type AccountsOverview,
+  type NewTransaction,
+  type Summary,
+  type Transaction,
+} from '../api/client'
+import { defaultPeriod, inPeriod, type Period } from '../lib/period'
 
 interface BudgetCtx {
   summary: Summary | null
   transactions: Transaction[]
+  overview: AccountsOverview | null
   loading: boolean
   error: string | null
-  /** Incrémenté à chaque mutation : sert de clé de rafraîchissement (graphiques). */
   reloadKey: number
+  /** Période active (Jour/Mois/Année/Tout), partagée par les vues. */
+  period: Period
+  setPeriod: (p: Period) => void
+  /** Transactions filtrées sur la période active. */
+  periodTransactions: Transaction[]
+  /** Synthèse (revenus/dépenses/solde/épargne) calculée sur la période active. */
+  periodSummary: Summary
   refresh: () => Promise<void>
-  /** Recharge les données ET incrémente reloadKey (à appeler après toute mutation externe, ex. import). */
   notifyChanged: () => Promise<void>
   addTransaction: (tx: NewTransaction) => Promise<void>
 }
 
 const Ctx = createContext<BudgetCtx | null>(null)
 
+function computeSummary(txs: Transaction[]): Summary {
+  let income = 0
+  let expenses = 0
+  let savings = 0
+  for (const t of txs) {
+    if (t.type === 'income') income += t.amount
+    else expenses += t.amount
+    if (t.category === 'Epargne') savings += t.type === 'income' ? t.amount : -t.amount
+  }
+  return {
+    total_income: income,
+    total_expenses: expenses,
+    balance: income - expenses,
+    total_savings: savings,
+  }
+}
+
 export function BudgetProvider({ children }: { children: ReactNode }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [overview, setOverview] = useState<AccountsOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [period, setPeriod] = useState<Period>(defaultPeriod())
 
   async function refresh() {
     try {
       setError(null)
-      const [s, txs] = await Promise.all([api.getSummary(), api.getTransactions()])
+      const [s, txs, ov] = await Promise.all([
+        api.getSummary(),
+        api.getTransactions(),
+        api.getAccounts(),
+      ])
       setSummary(s)
       setTransactions(txs)
+      setOverview(ov)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -50,9 +87,29 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     refresh()
   }, [])
 
+  const periodTransactions = useMemo(
+    () => transactions.filter((t) => inPeriod(t.date, period)),
+    [transactions, period],
+  )
+  const periodSummary = useMemo(() => computeSummary(periodTransactions), [periodTransactions])
+
   return (
     <Ctx.Provider
-      value={{ summary, transactions, loading, error, reloadKey, refresh, notifyChanged, addTransaction }}
+      value={{
+        summary,
+        transactions,
+        overview,
+        loading,
+        error,
+        reloadKey,
+        period,
+        setPeriod,
+        periodTransactions,
+        periodSummary,
+        refresh,
+        notifyChanged,
+        addTransaction,
+      }}
     >
       {children}
     </Ctx.Provider>

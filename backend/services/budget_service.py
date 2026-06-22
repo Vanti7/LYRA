@@ -28,14 +28,21 @@ class BudgetService:
     # Transactions
     # ------------------------------------------------------------------ #
     def load_transactions(self):
-        """Retourne toutes les transactions (les plus récentes d'abord)."""
+        """Retourne toutes les transactions (les plus récentes d'abord).
+
+        Les colonnes account/bank (ajoutées par l'import) peuvent être absentes
+        d'une base fraîche : on s'adapte au schéma présent.
+        """
         conn = self._connect()
         try:
             c = conn.cursor()
+            cols = {r[1] for r in c.execute("PRAGMA table_info(transactions)").fetchall()}
+            acc = "account" if "account" in cols else "NULL AS account"
+            bank = "bank" if "bank" in cols else "NULL AS bank"
             c.execute(
-                """
+                f"""
                 SELECT id, date, type, label, amount, category, subcategory,
-                       created_at, updated_at
+                       {acc}, {bank}, created_at, updated_at
                 FROM transactions
                 ORDER BY date DESC
                 """

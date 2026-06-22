@@ -18,6 +18,8 @@ export interface Transaction {
   amount: number
   category: string
   subcategory?: string | null
+  account?: string | null
+  bank?: string | null
 }
 
 export interface NewTransaction {

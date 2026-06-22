@@ -1,30 +1,12 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Landmark, Plus } from 'lucide-react'
-import { api, type Account, type AccountsOverview } from '../api/client'
+import { type Account } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, fmtDate } from '../lib/ui'
 
 export default function Accounts() {
-  const { reloadKey } = useBudget()
-  const [data, setData] = useState<AccountsOverview | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    api
-      .getAccounts()
-      .then((d) => active && setData(d))
-      .catch((e) => active && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => active && setLoading(false))
-    return () => {
-      active = false
-    }
-  }, [reloadKey])
-
-  const accounts = data?.accounts ?? []
+  const { overview, loading, error } = useBudget()
+  const accounts = overview?.accounts ?? []
 
   return (
     <div className="space-y-4">
@@ -39,7 +21,7 @@ export default function Accounts() {
         <div className="relative">
           <div className="text-sm font-medium text-white/45">Patrimoine total</div>
           <div className="mt-2 text-4xl font-extrabold tracking-tight tabular sm:text-5xl">
-            {loading ? '—' : eur.format(data?.total_balance ?? 0)}
+            {loading ? '—' : eur.format(overview?.total_balance ?? 0)}
           </div>
           <div className="mt-3 text-xs text-white/40">
             {loading

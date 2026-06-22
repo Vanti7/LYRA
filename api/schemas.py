@@ -29,6 +29,8 @@ class TransactionOut(BaseModel):
     amount: float
     category: str
     subcategory: Optional[str] = None
+    account: Optional[str] = None
+    bank: Optional[str] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 

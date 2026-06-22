@@ -1,5 +1,16 @@
 ## CHANGELOG
 
+## V.0.12.0
+
+Patrimoine sur l'Accueil, filtre par compte, vue par période
+
+- **Accueil** : hero **« Patrimoine total »** (somme des soldes de comptes) mis en avant, puis la synthèse de la période
+- **Sélecteur de période** Jour / Mois / Année / Tout (navigation ◄ ►), partagé via le contexte et appliqué à l'Accueil et aux Transactions (synthèse + activité scopées sur la période ; mois courant par défaut)
+- **Transactions** : filtre par **compte** (en plus de la recherche et du type)
+- API : `account`/`bank` exposés sur `/api/transactions` (lecture défensive du schéma)
+- Contexte de données : ajout du patrimoine (overview) et de la période ; synthèse de période calculée côté client
+- 90 tests verts
+
 ## V.0.11.3
 
 Import : en-têtes Revolut en français + montants robustes
