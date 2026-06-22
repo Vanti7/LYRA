@@ -26,7 +26,7 @@ if RACINE not in sys.path:
     sys.path.insert(0, RACINE)
 
 from backend.categorization.rules_engine import RulesEngine
-from backend.importers import boursorama_importer as bi
+from backend.importers import statement_importer as si
 from backend.analysis.spending_analyzer import SpendingAnalyzer
 
 
@@ -179,7 +179,7 @@ def main(argv=None):
         print(f"[mode --fresh] base temporaire : {db}")
 
     engine = RulesEngine(rules_path=args.rules) if args.rules else RulesEngine()
-    resume = bi.import_file(args.fichier, db_path=db, categorizer=engine)
+    resume = si.import_statement(args.fichier, source="boursorama", db_path=db, categorizer=engine)
     analyzer = SpendingAnalyzer(db_path=db)
 
     afficher_resume_import(resume)

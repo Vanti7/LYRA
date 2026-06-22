@@ -6,7 +6,8 @@ import sqlite3
 import pandas as pd
 import pytest
 
-from backend.importers import boursorama_importer as bi
+from backend.importers import boursorama as bo
+from backend.importers import statement_importer as si
 
 
 # ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ def _compter(db):
     ("abc", None),
 ])
 def test_parse_amount(brut, attendu):
-    assert bi._parse_amount(brut) == attendu
+    assert bo._parse_amount(brut) == attendu
 
 
 @pytest.mark.parametrize("brut,attendu", [
@@ -60,13 +61,13 @@ def test_parse_amount(brut, attendu):
     ("pas une date", None),
 ])
 def test_parse_date(brut, attendu):
-    assert bi._parse_date(brut) == attendu
+    assert bo._parse_date(brut) == attendu
 
 
 def test_hash_stable_et_discriminant():
-    h1 = bi._compute_hash("2026-06-15", "LOYER", -850.0, 1250.30)
-    h2 = bi._compute_hash("2026-06-15", "LOYER", -850.0, 1250.30)
-    h3 = bi._compute_hash("2026-06-15", "LOYER", -851.0, 1250.30)
+    h1 = bo._compute_hash("2026-06-15", "LOYER", -850.0, 1250.30)
+    h2 = bo._compute_hash("2026-06-15", "LOYER", -850.0, 1250.30)
+    h3 = bo._compute_hash("2026-06-15", "LOYER", -851.0, 1250.30)
     assert h1 == h2          # déterministe
     assert h1 != h3          # sensible au montant
 
@@ -77,8 +78,8 @@ def test_hash_stable_et_discriminant():
 
 def test_read_csv_12_colonnes(tmp_path):
     csv = _ecrire_csv(tmp_path / "e.csv", [_ligne(), _ligne(libelle="PRLV COFIDIS")])
-    df = bi.read_boursorama_file(csv)
-    assert list(df.columns) == bi.BOURSO_COLUMNS
+    df = bo.read_boursorama_file(csv)
+    assert list(df.columns) == bo.BOURSO_COLUMNS
     assert len(df) == 2
 
 
@@ -86,7 +87,7 @@ def test_read_rejette_format_trop_court(tmp_path):
     csv = tmp_path / "court.csv"
     csv.write_text("a;b;c\n", encoding="utf-8")
     with pytest.raises(ValueError):
-        bi.read_boursorama_file(str(csv))
+        bo.read_boursorama_file(str(csv))
 
 
 # ---------------------------------------------------------------------------
@@ -99,7 +100,7 @@ def test_import_mappe_signe_et_montant(tmp_path):
         _ligne(montant="-850,00"),                                  # débit
         _ligne(libelle="VIR SALAIRE", montant="2 450,00"),          # crédit
     ])
-    resume = bi.import_file(csv, db_path=db)
+    resume = si.import_statement(csv, db_path=db)
     assert resume["imported"] == 2
 
     conn = sqlite3.connect(db)
@@ -118,8 +119,8 @@ def test_import_mappe_signe_et_montant(tmp_path):
 def test_idempotent_reimport(tmp_path):
     db = str(tmp_path / "t.db")
     csv = _ecrire_csv(tmp_path / "e.csv", [_ligne(), _ligne(libelle="PRLV COFIDIS", montant="-189,45", solde="1060,85")])
-    r1 = bi.import_file(csv, db_path=db)
-    r2 = bi.import_file(csv, db_path=db)
+    r1 = si.import_statement(csv, db_path=db)
+    r2 = si.import_statement(csv, db_path=db)
     assert r1["imported"] == 2
     assert r2["imported"] == 0
     assert r2["skipped_duplicates"] == 2
@@ -131,7 +132,7 @@ def test_occurrences_reelles_meme_jour_conservees(tmp_path):
     # Deux lignes strictement identiques = deux vraies opérations le même jour
     # (cas réel Boursorama : frais d'impayé répétés). On les CONSERVE.
     csv = _ecrire_csv(tmp_path / "e.csv", [_ligne(), _ligne()])
-    resume = bi.import_file(csv, db_path=db)
+    resume = si.import_statement(csv, db_path=db)
     assert resume["imported"] == 2
     assert resume["skipped_duplicates"] == 0
     assert _compter(db) == 2
@@ -141,8 +142,8 @@ def test_idempotent_avec_occurrences_repetees(tmp_path):
     db = str(tmp_path / "t.db")
     # Même fichier contenant des répétitions : réimporté, rien n'est ajouté.
     csv = _ecrire_csv(tmp_path / "e.csv", [_ligne(), _ligne(), _ligne()])
-    assert bi.import_file(csv, db_path=db)["imported"] == 3
-    r2 = bi.import_file(csv, db_path=db)
+    assert si.import_statement(csv, db_path=db)["imported"] == 3
+    r2 = si.import_statement(csv, db_path=db)
     assert r2["imported"] == 0
     assert r2["skipped_duplicates"] == 3
     assert _compter(db) == 3
@@ -154,7 +155,7 @@ def test_lignes_invalides_ignorees(tmp_path):
     entete = ";".join(["date", "valeur", "libelle", "marchand", "cat", "grp",
                        "montant", "", "compte", "banque", "solde", "pointe"])
     csv = _ecrire_csv(tmp_path / "e.csv", [entete, _ligne()])
-    resume = bi.import_file(csv, db_path=db)
+    resume = si.import_statement(csv, db_path=db)
     assert resume["skipped_invalid"] == 1
     assert resume["imported"] == 1
 
@@ -168,7 +169,7 @@ def test_categorizer_applique(tmp_path):
         def categorize(self, libelle, marchand):
             return ("Logement", "Loyer", "fixe")
 
-    bi.import_file(csv, db_path=db, categorizer=FauxCategorizer())
+    si.import_statement(csv, db_path=db, categorizer=FauxCategorizer())
     conn = sqlite3.connect(db)
     cat, sub, etype = conn.execute(
         "SELECT category, subcategory, expense_type FROM transactions").fetchone()
@@ -186,7 +187,7 @@ def test_import_xlsx(tmp_path):
          2450.00, "", "00012345", "BOURSO", 3700.30, "P"],
     ]
     pd.DataFrame(data).to_excel(xlsx, header=False, index=False)
-    resume = bi.import_file(str(xlsx), db_path=db)
+    resume = si.import_statement(str(xlsx), db_path=db)
     assert resume["imported"] == 2
     assert _compter(db) == 2
 
@@ -194,7 +195,7 @@ def test_import_xlsx(tmp_path):
 def test_schema_colonnes_import_presentes(tmp_path):
     db = str(tmp_path / "t.db")
     conn = sqlite3.connect(db)
-    bi.ensure_transactions_schema(conn)
+    si.ensure_transactions_schema(conn)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(transactions)")}
     conn.close()
     for attendue in ("merchant", "subcategory", "expense_type", "balance",

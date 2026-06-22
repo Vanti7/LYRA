@@ -60,8 +60,9 @@ backend/
 ├── analysis/
 │   ├── spending_analyzer.py    # Anomalies (z-score), tendances + détecteurs import
 │   └── spending_analyzer_model.py
-├── importers/                  # [import Boursorama]
-│   └── boursorama_importer.py
+├── importers/                  # [import de relevés, multi-banques]
+│   ├── statement_importer.py   # pipeline générique (schéma, dédup, insertion)
+│   └── boursorama.py           # parseur du format Boursorama
 ├── categorization/             # [import Boursorama]
 │   ├── rules_engine.py
 │   └── rules.yaml

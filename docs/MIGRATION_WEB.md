@@ -28,7 +28,7 @@
 | Module | Rôle | Surface publique |
 |---|---|---|
 | `backend/analysis/spending_analyzer.py` | Analyse (numpy/scipy) | `get_category_stats`, `detect_anomalies(z_threshold)`, `get_monthly_category_trends(months_back)`, `detect_recurrences(min_months, cv_threshold)`, `detect_bank_fees()`, `detect_overdraft()`, `detect_spikes(threshold, min_occurrences)` |
-| `backend/importers/boursorama_importer.py` | Import XLSX/CSV | `import_file(path, db_path, categorizer) -> {rows_read, imported, skipped_duplicates, skipped_invalid, uncategorized}`, `read_boursorama_file(path)` |
+| `backend/importers/statement_importer.py` (+ parseurs par banque, ex. `boursorama.py`) | Import relevés XLSX/CSV, multi-formats | `import_statement(path, source, db_path, categorizer) -> {rows_read, imported, skipped_duplicates, skipped_invalid, uncategorized}` |
 | `backend/categorization/rules_engine.py` + `rules.yaml` | Catégorisation regex | `RulesEngine.categorize(libelle, marchand) -> (categorie, sous_categorie, type)` |
 | `backend/categories.py` | CRUD catégories/sous-catégories | `get_categories(type_)`, `add/update/delete_category`, `get_subcategories(parent)`, `add/update/delete_subcategory` |
 | `backend/security/encryption.py` | AES-GCM (E2EE) | Côté serveur uniquement — **ne tourne pas dans le navigateur** |
@@ -191,7 +191,7 @@ Tous les endpoints sont sous `/api`, protégés par JWT (sauf auth), et scoping 
 - `GET /api/analysis/overdraft`
 - `GET /api/analysis/spikes?threshold=2.5&min_occurrences=3`
 
-### Import *(mappe `import_file` + `RulesEngine`)*
+### Import *(mappe `import_statement` + `RulesEngine`)*
 - `POST /api/imports/boursorama` (multipart : fichier .xlsx/.csv) → `{rows_read, imported, skipped_duplicates, skipped_invalid, uncategorized}`
 
 ### Banque

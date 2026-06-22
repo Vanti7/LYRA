@@ -10,7 +10,7 @@ La PREMIÈRE règle qui matche gagne. Les lignes non reconnues reçoivent la
 catégorie par défaut ("Non catégorisé").
 
 Le moteur expose la méthode `categorize(libelle, marchand)` attendue par
-l'importeur (`backend/importers/boursorama_importer.py`).
+les parseurs d'import (`backend/importers/`).
 """
 
 import os
