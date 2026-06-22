@@ -1,0 +1,98 @@
+"""Tests de l'API FastAPI (scaffold Phase 1).
+
+Le fixture redirige toute la couche données vers une base SQLite temporaire
+(via `backend.db.DB_FILE`), de sorte qu'aucun test ne touche `budget.db`.
+Le client TestClient déclenche le lifespan, qui crée le schéma sur la base temp.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.deps import get_bank_service
+from backend.services.bank_service import BankService
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    import backend.db as db
+
+    monkeypatch.setattr(db, "DB_FILE", str(tmp_path / "api_test.db"))
+    from api.main import create_app
+
+    app = create_app()
+    with TestClient(app) as c:
+        yield c
+
+
+def test_health(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+def test_create_and_list_transactions(client):
+    r = client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "Salaire", "amount": 2000.0,
+              "category": "Salaire", "date": "2026-06-01"},
+    )
+    assert r.status_code == 201
+    assert r.json()["total_income"] == 2000.0
+
+    r = client.post(
+        "/api/transactions",
+        json={"type": "expense", "label": "Courses", "amount": 150.0,
+              "category": "Alimentation", "date": "2026-06-02"},
+    )
+    assert r.status_code == 201
+    assert r.json()["balance"] == 1850.0
+
+    r = client.get("/api/transactions")
+    assert r.status_code == 200
+    assert {t["label"] for t in r.json()} == {"Salaire", "Courses"}
+
+
+def test_summary_endpoint(client):
+    client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "X", "amount": 100.0, "category": "Salaire"},
+    )
+    r = client.get("/api/summary")
+    assert r.status_code == 200
+    assert r.json()["total_income"] == 100.0
+
+
+def test_savings_default(client):
+    r = client.get("/api/savings")
+    assert r.status_code == 200
+    assert r.json()["amount"] == 0
+
+
+def test_validation_rejects_non_positive_amount(client):
+    r = client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "X", "amount": -5, "category": "Salaire"},
+    )
+    assert r.status_code == 422
+
+
+def test_banking_requires_token(client, monkeypatch):
+    monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
+    r = client.get("/api/banking/institutions?country=France")
+    assert r.status_code == 503
+
+
+def test_banking_lists_with_injected_service(client, monkeypatch):
+    monkeypatch.setenv("GOCARDLESS_ACCESS_TOKEN", "tok")
+
+    class FakeAPI:
+        async def get_available_banks(self, country):
+            return [{"id": "b1", "name": "Banque Test", "logo": "", "bic": None}]
+
+    client.app.dependency_overrides[get_bank_service] = lambda: BankService(api=FakeAPI())
+    try:
+        r = client.get("/api/banking/institutions?country=France")
+        assert r.status_code == 200
+        assert r.json()[0]["name"] == "Banque Test"
+    finally:
+        client.app.dependency_overrides.clear()

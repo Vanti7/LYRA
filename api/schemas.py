@@ -1,0 +1,59 @@
+"""Schémas Pydantic d'entrée/sortie de l'API LYRA.
+
+Contrats stables entre le front React et le backend Python. Indépendants des
+structures internes des services (qui manipulent des dicts SQLite).
+"""
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class TransactionIn(BaseModel):
+    """Payload de création d'une transaction."""
+
+    type: Literal["income", "expense"]
+    label: str = Field(min_length=1)
+    amount: float = Field(gt=0)
+    category: str = Field(min_length=1)
+    date: Optional[str] = None  # 'YYYY-MM-DD' ; défaut = aujourd'hui côté service
+
+
+class TransactionOut(BaseModel):
+    """Représentation d'une transaction renvoyée par l'API."""
+
+    id: int
+    date: str
+    type: str
+    label: str
+    amount: float
+    category: str
+    subcategory: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class Summary(BaseModel):
+    """Synthèse financière (revenus, dépenses, solde, épargne)."""
+
+    total_income: float
+    total_expenses: float
+    balance: float
+    total_savings: float
+
+
+class Savings(BaseModel):
+    """État de l'épargne."""
+
+    amount: float
+    target_amount: Optional[float] = None
+    description: Optional[str] = None
+
+
+class Bank(BaseModel):
+    """Établissement bancaire disponible via GoCardless."""
+
+    id: str
+    name: str
+    logo: Optional[str] = None
+    bic: Optional[str] = None

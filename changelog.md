@@ -1,5 +1,18 @@
 ## CHANGELOG
 
+## V.0.9.5
+
+API web FastAPI (scaffold) — début Phase 1 de la migration web
+
+- Ajout de l'application FastAPI `api/` : `api/main.py` (CORS pour le front Vite, lifespan d'initialisation du schéma, `/api/health`, doc interactive auto sur `/docs`)
+- Routers consommant les services Python purs extraits en Phase 0 :
+  - `api/routers/transactions.py` → `BudgetService` : `GET/POST /api/transactions`, `GET /api/summary`, `GET /api/savings`
+  - `api/routers/banking.py` → `BankService` (async) : `GET /api/banking/institutions` (503 si token GoCardless absent)
+- Schémas Pydantic d'entrée/sortie (`api/schemas.py`) et dépendances injectables (`api/deps.py`), surchargeables en test
+- `BankService` rendu paresseux à l'usage : sa construction et `has_access_token()` ne tirent plus aiohttp
+- Ajout de `tests/test_api.py` (7 tests, TestClient + base temporaire isolée) — 60 tests au total
+- Dépendances web ajoutées : fastapi, uvicorn, httpx (requirements.txt)
+
 ## V.0.9.4
 
 Préparation de la migration web — Phase 0 (refactor, sans changement fonctionnel)

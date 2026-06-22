@@ -49,10 +49,16 @@ class BankService:
     """Orchestration des opérations bancaires GoCardless (async, sans Qt)."""
 
     def __init__(self, api: Optional[Any] = None):
-        if api is None:
-            from backend.banking.api.gocardless import GoCardlessAPI
-            api = GoCardlessAPI()
+        # Le vrai client GoCardless n'est instancié qu'au premier usage réel
+        # (cf _get_api) : construire un BankService ou appeler has_access_token
+        # ne tire donc pas aiohttp. Pratique pour l'injection FastAPI et le test.
         self._api = api
+
+    def _get_api(self):
+        if self._api is None:
+            from backend.banking.api.gocardless import GoCardlessAPI
+            self._api = GoCardlessAPI()
+        return self._api
 
     def has_access_token(self) -> bool:
         """True si un token GoCardless est configuré dans l'environnement."""
@@ -60,7 +66,7 @@ class BankService:
 
     async def list_banks(self, country: str) -> List[Dict[str, Any]]:
         """Banques disponibles pour un pays (nom FR ou code ISO)."""
-        return await self._api.get_available_banks(resolve_country_code(country))
+        return await self._get_api().get_available_banks(resolve_country_code(country))
 
     async def connect(
         self,
@@ -75,11 +81,11 @@ class BankService:
             "redirect_uri": redirect_uri,
             "agreement": True,
         }
-        return await self._api.connect(credentials)
+        return await self._get_api().connect(credentials)
 
     async def list_accounts(self) -> List[Dict[str, Any]]:
         """Comptes de la réquisition courante."""
-        return await self._api.get_accounts()
+        return await self._get_api().get_accounts()
 
     async def import_transactions(
         self,
@@ -94,6 +100,6 @@ class BankService:
             start_date = datetime.now().replace(day=1)
         all_transactions: List[Dict[str, Any]] = []
         for account in accounts:
-            txs = await self._api.get_transactions(account["id"], start_date=start_date)
+            txs = await self._get_api().get_transactions(account["id"], start_date=start_date)
             all_transactions.extend(txs)
         return all_transactions
