@@ -1,5 +1,15 @@
 ## CHANGELOG
 
+## V.0.11.0
+
+Agrégation multi-comptes (fondation « patrimoine »)
+
+- API : `AccountService` (Python pur, défensif sur le schéma) + `GET /api/accounts` → **patrimoine total** + comptes agrégés (solde = dernier solde connu sinon net des mouvements, nb d'opérations, dernière date)
+- Front : nouvel onglet **Comptes** — hero « Patrimoine total » + liste des comptes par banque (pastille, solde, opérations)
+- Réorganisation de la navigation : **Accueil · Comptes · Transactions · Analyse** ; Catégories déplacé vers une icône réglages (barre du haut)
+- Fondation **indépendante de la source** : import de relevés / saisie alimenteront les comptes. GoCardless étant devenu payant, l'agrégation auto passera par une alternative à définir ; l'import de relevés reste la voie gratuite
+- 70 tests verts
+
 ## V.0.10.1
 
 Gestion des catégories (API + écran) + correctif connexions

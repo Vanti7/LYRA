@@ -126,6 +126,20 @@ def test_categories_crud(client):
     assert r.status_code == 204
 
 
+def test_accounts_overview(client):
+    client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "Salaire", "amount": 1000.0,
+              "category": "Salaire", "date": "2026-06-01"},
+    )
+    r = client.get("/api/accounts")
+    assert r.status_code == 200
+    body = r.json()
+    assert "total_balance" in body
+    assert "accounts" in body
+    assert body["accounts"][0]["name"] == "Compte principal"
+
+
 def test_banking_requires_token(client, monkeypatch):
     monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
     r = client.get("/api/banking/institutions?country=France")

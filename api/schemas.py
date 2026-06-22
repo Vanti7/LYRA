@@ -87,3 +87,21 @@ class Category(BaseModel):
     id: int
     name: str
     type: str
+
+
+class Account(BaseModel):
+    """Compte agrégé (dérivé des transactions)."""
+
+    account: str
+    name: str
+    bank: str
+    balance: float
+    transaction_count: int
+    last_date: Optional[str] = None
+
+
+class AccountsOverview(BaseModel):
+    """Vue patrimoine : total agrégé + comptes."""
+
+    total_balance: float
+    accounts: list[Account]

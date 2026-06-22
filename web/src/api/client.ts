@@ -39,6 +39,20 @@ export interface MonthlyFlow {
   expense: number
 }
 
+export interface Account {
+  account: string
+  name: string
+  bank: string
+  balance: number
+  transaction_count: number
+  last_date?: string | null
+}
+
+export interface AccountsOverview {
+  total_balance: number
+  accounts: Account[]
+}
+
 export interface Category {
   id: number
   name: string
@@ -71,6 +85,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(tx),
     }),
+  getAccounts: () => request<AccountsOverview>('/api/accounts'),
   getExpensesByCategory: () => request<CategoryAmount[]>('/api/analysis/expenses-by-category'),
   getMonthlyFlows: (months = 6) =>
     request<MonthlyFlow[]>(`/api/analysis/monthly-flows?months=${months}`),
