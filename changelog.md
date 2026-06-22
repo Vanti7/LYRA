@@ -1,5 +1,14 @@
 ## CHANGELOG
 
+## V.0.11.1
+
+Import multi-banques : Revolut, N26, Société Générale, Bling
+
+- Parseur générique de relevés CSV/XLSX **à en-tête** (`backend/importers/_csv_format.py`), piloté par configuration : mapping des colonnes **par nom** (insensible à la casse/aux accents), montant unique ou colonnes Débit/Crédit, décimale ',' ou '.', parenthèses négatives
+- Formats ajoutés : `revolut`, `n26` (en-têtes documentés, fiables), `sg` et `bling` (best-effort, **à valider sur un vrai export** — `needs_validation`)
+- Enregistrés dans `statement_importer` ; `list_sources()` expose les banques supportées pour le futur écran d'import
+- Tests par banque (Revolut / N26 / SG débit-crédit, idempotence) — 76 tests verts
+
 ## V.0.11.0
 
 Agrégation multi-comptes (fondation « patrimoine »)

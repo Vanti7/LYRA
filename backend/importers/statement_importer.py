@@ -77,16 +77,43 @@ def ensure_transactions_schema(conn):
 # Résolution du parseur de format
 # ---------------------------------------------------------------------------
 
+# Banques supportées : (source, libellé, mapping à valider sur un vrai export ?).
+# `needs_validation=True` = format implémenté d'après la doc/typique mais pas
+# encore confirmé sur un fichier réel de cette banque.
+SUPPORTED_SOURCES = [
+    {"source": "boursorama", "bank": "Boursorama / BoursoBank", "needs_validation": False},
+    {"source": "revolut", "bank": "Revolut", "needs_validation": False},
+    {"source": "n26", "bank": "N26", "needs_validation": False},
+    {"source": "sg", "bank": "Société Générale", "needs_validation": True},
+    {"source": "bling", "bank": "Bling", "needs_validation": True},
+]
+
+
+def list_sources():
+    """Liste des banques/formats supportés (pour l'UI d'import)."""
+    return list(SUPPORTED_SOURCES)
+
+
 def _get_parser(source):
     """Retourne la fonction de parsing pour une source bancaire donnée.
 
     Import paresseux pour éviter tout cycle (les parseurs importent ce module
     pour `CATEGORIE_NON_CLASSEE`).
     """
-    if source == "boursorama":
-        from backend.importers import boursorama
-        return boursorama.parse
-    raise ValueError(f"Format d'import inconnu : {source!r}")
+    from backend.importers import bling, boursorama, n26, revolut, sg
+
+    parsers = {
+        "boursorama": boursorama.parse,
+        "revolut": revolut.parse,
+        "n26": n26.parse,
+        "sg": sg.parse,
+        "bling": bling.parse,
+    }
+    if source in parsers:
+        return parsers[source]
+    raise ValueError(
+        f"Format d'import inconnu : {source!r}. Connus : {sorted(parsers)}"
+    )
 
 
 # ---------------------------------------------------------------------------
