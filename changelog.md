@@ -8,6 +8,7 @@ Identité visuelle premium du front web (DA « Cosmic Premium »)
 - Fond nuit profond + halo dégradé (constellation LYRA), surfaces vitrées (glassmorphism), **accent violet** comme couleur de marque
 - Typographie Inter ; carte « solde » en hero ; cartes stats à icônes (lucide-react) ; contrôle segmenté Dépense/Revenu ; pastilles de catégorie colorées ; skeletons de chargement ; état vide ; logo (mark lyre) + wordmark
 - Montants en vert émeraude / rose ; ajout de la dépendance `lucide-react`
+- Palette **midnight blue** assumée : base navy `#0A0E1A`, halo bleu-violet (indigo/sky/violet), surfaces vitrées à liseré bleuté
 
 ## V.0.9.7
 

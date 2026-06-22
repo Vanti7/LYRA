@@ -11,7 +11,7 @@ import {
 import { api, type Summary, type Transaction } from '../api/client'
 
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
-const card = 'rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-xl'
+const card = 'rounded-2xl border border-indigo-200/[0.08] bg-white/[0.04] backdrop-blur-xl'
 
 function fmtDate(d: string): string {
   const date = new Date(d)
@@ -72,7 +72,7 @@ export default function Dashboard() {
 
 function TopBar() {
   return (
-    <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#08080C]/70 backdrop-blur-xl">
+    <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#0A0E1A]/70 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-2.5">
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 shadow-lg shadow-violet-500/30">
