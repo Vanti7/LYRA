@@ -76,6 +76,28 @@ def test_validation_rejects_non_positive_amount(client):
     assert r.status_code == 422
 
 
+def test_analysis_expenses_by_category(client):
+    client.post(
+        "/api/transactions",
+        json={"type": "expense", "label": "Courses", "amount": 100.0,
+              "category": "Alimentation", "date": "2026-06-01"},
+    )
+    r = client.get("/api/analysis/expenses-by-category")
+    assert r.status_code == 200
+    assert r.json()[0]["category"] == "Alimentation"
+
+
+def test_analysis_monthly_flows(client):
+    client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "Salaire", "amount": 2000.0,
+              "category": "Salaire", "date": "2026-06-01"},
+    )
+    r = client.get("/api/analysis/monthly-flows?months=12")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
 def test_banking_requires_token(client, monkeypatch):
     monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
     r = client.get("/api/banking/institutions?country=France")

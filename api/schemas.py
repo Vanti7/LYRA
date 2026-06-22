@@ -57,3 +57,18 @@ class Bank(BaseModel):
     name: str
     logo: Optional[str] = None
     bic: Optional[str] = None
+
+
+class CategoryAmount(BaseModel):
+    """Montant agrégé pour une catégorie (donut des dépenses)."""
+
+    category: str
+    total: float
+
+
+class MonthlyFlow(BaseModel):
+    """Revenus et dépenses d'un mois ('YYYY-MM') pour l'histogramme."""
+
+    month: str
+    income: float
+    expense: float
