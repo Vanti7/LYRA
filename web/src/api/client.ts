@@ -105,10 +105,16 @@ export const api = {
     }),
   getAccounts: () => request<AccountsOverview>('/api/accounts'),
   getImportSources: () => request<ImportSource[]>('/api/imports/sources'),
-  importStatement: async (file: File, source: string): Promise<ImportResult> => {
+  importStatement: async (
+    file: File,
+    source: string,
+    target?: { account?: string; bank?: string },
+  ): Promise<ImportResult> => {
     const form = new FormData()
     form.append('source', source)
     form.append('file', file)
+    if (target?.account) form.append('account', target.account)
+    if (target?.bank) form.append('bank', target.bank)
     const res = await fetch(`${BASE_URL}/api/imports`, { method: 'POST', body: form })
     if (!res.ok) {
       const detail = await res.text()

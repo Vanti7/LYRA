@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Landmark, Plus } from 'lucide-react'
+import { Landmark, Plus, Upload } from 'lucide-react'
 import { type Account } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, fmtDate } from '../lib/ui'
@@ -80,7 +80,18 @@ function AccountRow({ a }: { a: Account }) {
           {a.last_date ? ` · ${fmtDate(a.last_date)}` : ''}
         </div>
       </div>
-      <div className="shrink-0 text-base font-bold tabular text-white/90">{eur.format(a.balance)}</div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span className="text-base font-bold tabular text-white/90">{eur.format(a.balance)}</span>
+        {a.account && (
+          <Link
+            to={`/import?account=${encodeURIComponent(a.account)}`}
+            aria-label="Importer dans ce compte"
+            className="grid h-8 w-8 place-items-center rounded-lg text-white/40 transition hover:bg-white/[0.06] hover:text-violet-300"
+          >
+            <Upload size={15} />
+          </Link>
+        )}
+      </div>
     </li>
   )
 }

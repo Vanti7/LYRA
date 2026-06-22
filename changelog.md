@@ -1,5 +1,13 @@
 ## CHANGELOG
 
+## V.0.12.2
+
+Importer un relevé dans un compte existant
+
+- API : `POST /api/imports` accepte `account`/`bank` optionnels → **rattache** les opérations importées à un compte cible (sans affecter l'idempotence, le hash ne dépend pas du compte)
+- Front : écran d'import doté d'un sélecteur **« Compte cible »** (ou « Nouveau compte depuis le fichier ») ; **bouton Importer par compte** sur la page Comptes (pré-sélectionne le compte via `?account=`) ; le format banque est auto-suggéré selon le compte choisi
+- 92 tests verts
+
 ## V.0.12.1
 
 Correctif : patrimoine doublé (même compte compté deux fois)

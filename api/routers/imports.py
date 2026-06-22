@@ -30,6 +30,8 @@ def import_sources():
 async def import_statement_endpoint(
     source: str = Form(...),
     file: UploadFile = File(...),
+    account: str = Form(None),
+    bank: str = Form(None),
 ):
     valid = {s["source"] for s in si.list_sources()}
     if source not in valid:
@@ -60,7 +62,8 @@ async def import_statement_endpoint(
             # db_path lu au moment de l'appel -> respecte un éventuel override
             # (tests) tout en visant budget.db en production.
             resume = si.import_statement(
-                tmp_path, source=source, db_path=_db.DB_FILE, categorizer=categorizer
+                tmp_path, source=source, db_path=_db.DB_FILE, categorizer=categorizer,
+                account=(account or None), bank=(bank or None),
             )
         except Exception as e:
             raise HTTPException(

@@ -120,7 +120,8 @@ def _get_parser(source):
 # Import idempotent dans la table transactions
 # ---------------------------------------------------------------------------
 
-def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=None):
+def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=None,
+                     account=None, bank=None):
     """Importe un relevé bancaire dans la table `transactions`.
 
     Args:
@@ -130,6 +131,10 @@ def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=Non
         categorizer: objet optionnel `categorize(libelle, marchand) ->
             (categorie, sous_categorie, type)` (moteur de règles). Si None,
             tout est "Non catégorisé".
+        account, bank: si fournis, **forcent** le compte/la banque des lignes
+            importées (au lieu de ce que contient le fichier) — pour importer un
+            relevé « dans » un compte existant. N'affecte pas l'idempotence (le
+            hash ne dépend pas du compte).
 
     Returns:
         dict de synthèse : file, source, rows_read, imported,
@@ -137,6 +142,13 @@ def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=Non
     """
     parse = _get_parser(source)
     rows_read, transactions = parse(path, categorizer)
+
+    if account or bank:
+        for tx in transactions:
+            if account:
+                tx["account"] = account
+            if bank:
+                tx["bank"] = bank
 
     conn = sqlite3.connect(db_path)
     try:

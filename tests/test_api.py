@@ -162,6 +162,23 @@ def test_import_upload_revolut(client):
     assert any(a["bank"] == "Revolut" for a in accounts)
 
 
+def test_import_into_existing_account(client):
+    csv = (
+        "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n"
+        "CARD_PAYMENT,Current,2026-06-01 10:00:00,2026-06-01 10:00:00,Carrefour,-23.50,0.00,EUR,COMPLETED,1976.50\n"
+    )
+    r = client.post(
+        "/api/imports",
+        data={"source": "revolut", "account": "40953954", "bank": "BoursoBank"},
+        files={"file": ("revolut.csv", csv, "text/csv")},
+    )
+    assert r.status_code == 200
+    accounts = client.get("/api/accounts").json()["accounts"]
+    # Rattaché au compte cible (BoursoBank/40953954), pas à un compte Revolut.
+    assert any(a["bank"] == "BoursoBank" and a["account"] == "40953954" for a in accounts)
+    assert not any(a["bank"] == "Revolut" for a in accounts)
+
+
 def test_import_bad_source(client):
     r = client.post(
         "/api/imports",

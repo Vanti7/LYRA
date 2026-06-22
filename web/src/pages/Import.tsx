@@ -1,24 +1,41 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Upload, CheckCircle2 } from 'lucide-react'
 import { api, type ImportSource, type ImportResult } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, field } from '../lib/ui'
 
 export default function Import() {
-  const { notifyChanged } = useBudget()
+  const { notifyChanged, overview } = useBudget()
+  const [searchParams] = useSearchParams()
   const [sources, setSources] = useState<ImportSource[]>([])
   const [source, setSource] = useState('boursorama')
+  const [target, setTarget] = useState('') // '' = nouveau compte (depuis le fichier)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
 
+  const accounts = (overview?.accounts ?? []).filter((a) => a.account)
+
   useEffect(() => {
     api.getImportSources().then(setSources).catch(() => {})
   }, [])
 
-  const selected = sources.find((s) => s.source === source)
+  // Pré-sélection du compte cible via ?account=… (bouton « importer » d'un compte).
+  useEffect(() => {
+    const acc = searchParams.get('account')
+    if (acc && accounts.some((a) => a.account === acc)) {
+      setTarget(acc)
+      const a = accounts.find((x) => x.account === acc)
+      const match = sources.find((s) => a && s.bank.toLowerCase().includes(a.bank.toLowerCase()))
+      if (match) setSource(match.source)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, overview, sources])
+
+  const selectedSource = sources.find((s) => s.source === source)
+  const targetAccount = accounts.find((a) => a.account === target)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -30,7 +47,11 @@ export default function Import() {
     }
     setBusy(true)
     try {
-      const res = await api.importStatement(file, source)
+      const res = await api.importStatement(
+        file,
+        source,
+        targetAccount ? { account: targetAccount.account, bank: targetAccount.bank } : undefined,
+      )
       setResult(res)
       await notifyChanged()
     } catch (err) {
@@ -45,10 +66,25 @@ export default function Import() {
       <form onSubmit={handleSubmit} className={`${card} p-5`}>
         <h2 className="text-sm font-semibold text-white/80">Importer un relevé</h2>
         <p className="mb-4 mt-0.5 text-xs text-white/40">
-          Ajoute un compte en important un relevé bancaire (.csv ou .xlsx).
+          Ajoute un compte ou complète un compte existant en important un relevé (.csv ou .xlsx).
         </p>
 
-        <label className="mb-1.5 block text-xs font-medium text-white/50">Banque</label>
+        <label className="mb-1.5 block text-xs font-medium text-white/50">Compte cible</label>
+        <select className={`${field} mb-3`} value={target} onChange={(e) => setTarget(e.target.value)}>
+          <option value="">Nouveau compte (depuis le fichier)</option>
+          {accounts.map((a) => (
+            <option key={a.account} value={a.account}>
+              {a.bank} · {a.name}
+            </option>
+          ))}
+        </select>
+        {targetAccount && (
+          <div className="mb-3 rounded-lg border border-violet-500/30 bg-violet-500/10 p-2.5 text-xs text-violet-200">
+            Les opérations importées seront rattachées à <b>{targetAccount.bank} · {targetAccount.name}</b>.
+          </div>
+        )}
+
+        <label className="mb-1.5 block text-xs font-medium text-white/50">Banque (format du fichier)</label>
         <select className={`${field} mb-3`} value={source} onChange={(e) => setSource(e.target.value)}>
           {sources.map((s) => (
             <option key={s.source} value={s.source}>
@@ -58,9 +94,9 @@ export default function Import() {
           ))}
         </select>
 
-        {selected?.needs_validation && (
+        {selectedSource?.needs_validation && (
           <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">
-            Le format {selected.bank} n'est pas encore validé sur un vrai export. Si l'import échoue,
+            Le format {selectedSource.bank} n'est pas encore validé sur un vrai export. Si l'import échoue,
             envoie la ligne d'en-tête de ton fichier pour ajuster le mapping.
           </div>
         )}
