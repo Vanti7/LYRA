@@ -1,5 +1,14 @@
 ## CHANGELOG
 
+## V.0.9.4
+
+Préparation de la migration web — Phase 0 (refactor, sans changement fonctionnel)
+
+- Ajout du document de conception `docs/MIGRATION_WEB.md` (cible React PWA + backend Python FastAPI, local-first avec sync, multi-user PostgreSQL, chiffrement phasé)
+- Extraction de la logique budget hors de Qt : nouveau service Python pur `backend/services/budget_service.py`. `BudgetManager` (QObject) délègue désormais à ce service, sans changement de comportement pour l'app desktop QML
+- Ajout de `tests/test_budget_service.py` (8 tests) — 45 tests au total, tous verts
+- 📝 Documentation d'un bug latent sur l'ordre des lignes d'épargne (voir BUGS.md)
+
 ## V.0.9.3
 
 Import automatisé des relevés bancaires Boursorama

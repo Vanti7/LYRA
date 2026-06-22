@@ -2,6 +2,13 @@
 
 ## À corriger / À investiguer
 
+### [Épargne] « Dernière » ligne d'épargne déterminée par un timestamp à la seconde
+
+- **Symptôme** : potentiel (non observé en usage normal). `get_savings` / `update_savings` / `set_savings_target` lisent la ligne d'épargne la plus récente via `ORDER BY updated_at DESC LIMIT 1`, avec un `updated_at` au format `CURRENT_TIMESTAMP` (précision à la seconde). Deux opérations dans la même seconde peuvent lire/copier une « dernière » ligne non déterministe.
+- **Constat** : invisible en pratique (les actions utilisateur sont espacées de plusieurs secondes), mais fragile sous opérations rapides ou en test.
+- **Origine** : logique historique de `BudgetManager`, extraite telle quelle dans `backend/services/budget_service.py` (Phase 0 migration web — comportement volontairement préservé).
+- **Résolution prévue** : migration PostgreSQL (cf `docs/MIGRATION_WEB.md`) — `updated_at TIMESTAMPTZ` + colonne `rev` + clés UUID lèvent l'ambiguïté. Non corrigé maintenant pour ne pas modifier le comportement desktop.
+
 ### [DB] Perte de l'historique des transactions à chaque redémarrage de l'appli
 
 - **Symptôme** : toutes les transactions disparaissent après un redémarrage (la base semble se réinitialiser).

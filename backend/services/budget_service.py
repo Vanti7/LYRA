@@ -1,0 +1,177 @@
+"""Service métier budget — logique pure, sans dépendance à Qt.
+
+Extrait de `backend.BudgetManager` (Phase 0 de la migration web, cf
+`docs/MIGRATION_WEB.md`). Cette classe ne connaît ni PyQt ni QML : elle
+encapsule uniquement les accès SQLite et les calculs. Elle est appelée
+aujourd'hui par le wrapper Qt `BudgetManager`, et demain par les routers
+FastAPI, sans modification.
+
+Contrairement au wrapper Qt historique, les méthodes ici laissent remonter
+les exceptions (pas de `print` qui avale l'erreur) : c'est au consommateur
+— wrapper Qt ou endpoint FastAPI — de décider quoi en faire.
+"""
+
+from datetime import datetime
+
+from backend.db import get_connection
+
+
+class BudgetService:
+    """Opérations de budget (transactions, totaux, épargne) sur la base."""
+
+    def __init__(self, connection_factory=get_connection):
+        # connection_factory permet d'injecter une autre base (tests, FastAPI
+        # multi-base plus tard) sans toucher à la logique.
+        self._connect = connection_factory
+
+    # ------------------------------------------------------------------ #
+    # Transactions
+    # ------------------------------------------------------------------ #
+    def load_transactions(self):
+        """Retourne toutes les transactions (les plus récentes d'abord)."""
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                """
+                SELECT id, date, type, label, amount, category, subcategory,
+                       created_at, updated_at
+                FROM transactions
+                ORDER BY date DESC
+                """
+            )
+            return [dict(row) for row in c.fetchall()]
+        finally:
+            conn.close()
+
+    def add_income(self, label, amount, category, date=None):
+        """Ajoute un revenu. `date` au format 'YYYY-MM-DD', défaut = aujourd'hui."""
+        self._add_transaction("income", label, amount, category, date)
+
+    def add_expense(self, label, amount, category, date=None):
+        """Ajoute une dépense. `date` au format 'YYYY-MM-DD', défaut = aujourd'hui."""
+        self._add_transaction("expense", label, amount, category, date)
+
+    def _add_transaction(self, tx_type, label, amount, category, date=None):
+        date_str = date if date else datetime.now().strftime("%Y-%m-%d")
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                """
+                INSERT INTO transactions (date, type, label, amount, category)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (date_str, tx_type, label, amount, category),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def reset_data(self):
+        """Vide la table des transactions."""
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute("DELETE FROM transactions")
+            conn.commit()
+        finally:
+            conn.close()
+
+    # ------------------------------------------------------------------ #
+    # Totaux
+    # ------------------------------------------------------------------ #
+    def get_total_income(self):
+        return self._sum_amount("SELECT SUM(amount) FROM transactions WHERE type = 'income'")
+
+    def get_total_expenses(self):
+        return self._sum_amount("SELECT SUM(amount) FROM transactions WHERE type = 'expense'")
+
+    def get_total_savings(self):
+        """Total d'épargne (dépôts - retraits) sur la catégorie 'Epargne'."""
+        return self._sum_amount(
+            """
+            SELECT SUM(CASE
+                WHEN type = 'income' THEN amount
+                WHEN type = 'expense' THEN -amount
+                END)
+            FROM transactions
+            WHERE category = 'Epargne'
+            """
+        )
+
+    def get_balance(self):
+        """Solde disponible (revenus - dépenses)."""
+        return self.get_total_income() - self.get_total_expenses()
+
+    def _sum_amount(self, query):
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(query)
+            total = c.fetchone()[0] or 0.0
+            return float(total)
+        finally:
+            conn.close()
+
+    # ------------------------------------------------------------------ #
+    # Épargne
+    # ------------------------------------------------------------------ #
+    def get_savings(self):
+        """Retourne la dernière ligne d'épargne, en créant un défaut si vide."""
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute("SELECT * FROM savings ORDER BY updated_at DESC LIMIT 1")
+            row = c.fetchone()
+            if row:
+                return dict(row)
+            c.execute(
+                """
+                INSERT INTO savings (amount, target_amount, description)
+                VALUES (0, 0, 'Épargne initiale')
+                """
+            )
+            conn.commit()
+            return {"amount": 0, "target_amount": 0, "description": "Épargne initiale"}
+        finally:
+            conn.close()
+
+    def update_savings(self, amount):
+        """Met à jour le montant d'épargne (conserve cible et description)."""
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                """
+                INSERT INTO savings (amount, target_amount, description)
+                VALUES (?,
+                    (SELECT target_amount FROM savings ORDER BY updated_at DESC LIMIT 1),
+                    (SELECT description FROM savings ORDER BY updated_at DESC LIMIT 1)
+                )
+                """,
+                (amount,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def set_savings_target(self, target):
+        """Définit l'objectif d'épargne (conserve montant et description)."""
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                """
+                INSERT INTO savings (amount, target_amount, description)
+                VALUES (
+                    (SELECT amount FROM savings ORDER BY updated_at DESC LIMIT 1),
+                    ?,
+                    (SELECT description FROM savings ORDER BY updated_at DESC LIMIT 1)
+                )
+                """,
+                (target,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
