@@ -1,5 +1,17 @@
 ## CHANGELOG
 
+## V.0.10.0
+
+Restructuration du front en application multi-vues (navigation premium)
+
+- Navigation flottante en bas (glassy) : **Accueil · Transactions · Analyse** (react-router)
+- **Accueil** : solde + stats + activité récente (5 dernières, lien « Voir tout »)
+- **Transactions** : formulaire d'ajout + recherche + filtre (Tous/Revenus/Dépenses) + liste complète
+- **Analyse** : graphiques (donut + flux), chargés en lazy
+- Contexte de données partagé (solde/transactions, refresh auto après ajout) ; lib UI partagée (formats, couleurs, styles de carte)
+- Composants extraits/réutilisables (Hero, StatRow, Activity, AddTransactionForm) ; ancien Dashboard monolithique retiré
+- Ajout de la dépendance `react-router-dom`
+
 ## V.0.9.9
 
 Graphiques d'analyse (API + front)

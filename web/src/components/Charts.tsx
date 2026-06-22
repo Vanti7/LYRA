@@ -12,22 +12,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { api, type CategoryAmount, type MonthlyFlow } from '../api/client'
-
-const card = 'rounded-2xl border border-indigo-200/[0.08] bg-white/[0.04] backdrop-blur-xl'
-const eur0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
-
-function catHue(name: string): number {
-  let h = 0
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360
-  return h
-}
-
-function fmtMonth(ym: string): string {
-  const [y, m] = ym.split('-').map(Number)
-  if (!y || !m) return ym
-  return new Intl.DateTimeFormat('fr-FR', { month: 'short' }).format(new Date(y, m - 1, 1))
-}
+import { card, catHue, eur, eur0, fmtMonth } from '../lib/ui'
 
 export default function Analytics({ reloadKey = 0 }: { reloadKey?: number }) {
   const [cats, setCats] = useState<CategoryAmount[]>([])
