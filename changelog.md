@@ -1,5 +1,11 @@
 ## CHANGELOG
 
+## V.0.9.7
+
+Correctif critique de migration de base (perte de données potentielle)
+
+- ✅ **CORRIGÉ** : `backend/db.py::init_db()` pouvait effacer l'historique des transactions au démarrage (API ou desktop) lorsque les tables legacy `incomes`/`expenses` (même vides) subsistaient — la migration exécutait un `DROP TABLE transactions`. Elle plantait aussi sur `no such column: subcategory`. `init_db()` est désormais non destructif : il ajoute les éventuelles lignes legacy puis supprime les tables obsolètes (`incomes`, `expenses`, `transactions_new`), sans jamais recréer `transactions`. Corrigé suite au démarrage de l'API sur la base réelle. Voir BUGS.md.
+
 ## V.0.9.6
 
 Front web React (Vite + PWA) — Phase 1

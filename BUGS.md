@@ -2,6 +2,12 @@
 
 ## À corriger / À investiguer
 
+### [DB] Migration legacy destructrice + colonne `subcategory` manquante (suite du bug v0.9.3)
+
+- **Symptôme** : au démarrage de l'API (`uvicorn api.main:app`), `init_db()` plante avec `sqlite3.OperationalError: no such column: subcategory`. Plus grave : même sans ce crash, la migration aurait exécuté un `DROP TABLE transactions` puis remplacé la table par une `transactions_new` vide, effaçant les 244 transactions réelles.
+- **Constat** : la `budget.db` réelle contenait encore les tables legacy `incomes`/`expenses` (vides) **et** une `transactions_new` résiduelle d'une migration interrompue. La garde v0.9.3 (« migrer si incomes/expenses existent ») se déclenchait donc malgré tout, et (1) la migration lisait une colonne `subcategory` absente des tables legacy, (2) elle droppait la vraie table `transactions` peuplée.
+- ✅ **CORRIGÉ (v0.9.7)** : `init_db()` ne supprime/remplace plus jamais `transactions`. Il garantit son existence (`CREATE IF NOT EXISTS`), **ajoute** d'éventuelles lignes legacy (`subcategory` = `NULL` puisque absente de ces tables), supprime `incomes`/`expenses`, et nettoie la `transactions_new` résiduelle. Validé sur une copie de la base : 244 transactions préservées, tables obsolètes supprimées.
+
 ### [Épargne] « Dernière » ligne d'épargne déterminée par un timestamp à la seconde
 
 - **Symptôme** : potentiel (non observé en usage normal). `get_savings` / `update_savings` / `set_savings_target` lisent la ligne d'épargne la plus récente via `ORDER BY updated_at DESC LIMIT 1`, avec un `updated_at` au format `CURRENT_TIMESTAMP` (précision à la seconde). Deux opérations dans la même seconde peuvent lire/copier une « dernière » ligne non déterministe.
