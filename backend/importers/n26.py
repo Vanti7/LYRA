@@ -13,13 +13,12 @@ from backend.importers._csv_format import CsvFormat, parse_with_format
 FORMAT = CsvFormat(
     source="n26",
     bank="N26",
-    date_cols=["Booking Date", "Date", "Value Date"],
-    label_cols=["Partner Name", "Payee", "Merchant"],
-    amount_cols=["Amount (EUR)", "Amount"],
-    merchant_cols=["Partner Name", "Payee"],
-    account_cols=["Account Name", "Account number"],
-    date_formats=["%Y-%m-%d"],
-    decimal=".",
+    date_cols=["Booking Date", "Date de réservation", "Date", "Value Date", "Date de valeur"],
+    label_cols=["Partner Name", "Bénéficiaire", "Payee", "Merchant"],
+    amount_cols=["Amount (EUR)", "Montant (EUR)", "Amount", "Montant"],
+    merchant_cols=["Partner Name", "Bénéficiaire", "Payee"],
+    account_cols=["Account Name", "Numéro de compte", "Account number"],
+    date_formats=["%Y-%m-%d", "%d/%m/%Y"],
     separators=[",", ";"],
 )
 

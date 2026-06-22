@@ -10,6 +10,7 @@ import sqlite3
 import pytest
 
 from backend.importers import statement_importer as si
+from backend.importers._csv_format import parse_amount
 
 
 def _write(path, content):
@@ -96,6 +97,41 @@ def test_idempotent_revolut(tmp_path):
 def test_list_sources_contains_all():
     sources = {s["source"] for s in si.list_sources()}
     assert {"boursorama", "revolut", "n26", "sg", "bling"} <= sources
+
+
+REVOLUT_FR = """Type;Produit;Date de début;Date de fin;Description;Montant;Frais;Devise;État;Solde
+CARD_PAYMENT;Current;2026-06-01 10:00:00;2026-06-01 10:00:00;Carrefour;-23,50;0,00;EUR;COMPLETED;1 976,50
+TOPUP;Current;2026-06-02 09:00:00;2026-06-02 09:00:00;Salaire;2 000,00;0,00;EUR;COMPLETED;3 976,50
+"""
+
+
+def test_revolut_french_header_and_decimals(tmp_path):
+    db = str(tmp_path / "t.db")
+    csv = _write(tmp_path / "revolut_fr.csv", REVOLUT_FR)
+    resume = si.import_statement(csv, source="revolut", db_path=db)
+    assert resume["imported"] == 2
+    rows = _rows(db)
+    assert rows["Carrefour"]["type"] == "expense"
+    assert rows["Carrefour"]["amount"] == 23.50
+    assert rows["Carrefour"]["balance"] == 1976.50
+    assert rows["Salaire"]["type"] == "income"
+    assert rows["Salaire"]["amount"] == 2000.00
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("23.50", 23.50),
+    ("23,50", 23.50),
+    ("-23,50", -23.50),
+    ("1 976,50", 1976.50),
+    ("1,234.56", 1234.56),
+    ("1.234,56", 1234.56),
+    ("2 000,00", 2000.0),
+    ("(12,30)", -12.30),
+    ("", None),
+    ("abc", None),
+])
+def test_parse_amount_autodetect(raw, expected):
+    assert parse_amount(raw) == expected
 
 
 def test_unknown_source_raises(tmp_path):

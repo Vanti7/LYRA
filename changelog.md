@@ -1,5 +1,13 @@
 ## CHANGELOG
 
+## V.0.11.3
+
+Import : en-têtes Revolut en français + montants robustes
+
+- **Revolut** : prise en charge de l'en-tête **français** (`Date de début`/`Date de fin`, `Montant`, `Solde`, `Produit`) en plus de l'anglais. **N26** : candidats FR ajoutés
+- Parsing des montants **auto-détecté** : virgule ou point décimal, espaces de milliers (insécables inclus), parenthèses négatives — pour toutes les banques à en-tête
+- Tests : Revolut FR (virgule + milliers) + auto-détection des montants — 90 tests verts
+
 ## V.0.11.2
 
 Écran d'import de relevés (web)

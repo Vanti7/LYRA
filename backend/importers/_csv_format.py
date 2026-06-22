@@ -61,9 +61,14 @@ def _normalize(s):
     return s.lower().strip()
 
 
-def parse_amount(value, decimal=","):
-    """Montant texte/typé -> float. Gère séparateurs de milliers, décimale ',' ou
-    '.', parenthèses négatives, symbole €. None si vide/illisible."""
+def parse_amount(value, decimal=None):
+    """Montant texte/typé -> float, avec **auto-détection** du séparateur décimal.
+
+    Gère indifféremment "23.50", "23,50", "1 976,50", "1,234.56", parenthèses
+    négatives, symboles € / EUR, espaces (y compris insécables). Le paramètre
+    `decimal` est conservé pour compatibilité mais ignoré (détection auto).
+    None si vide/illisible.
+    """
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return None
     if isinstance(value, (int, float)):
@@ -74,11 +79,29 @@ def parse_amount(value, decimal=","):
     neg = False
     if t.startswith("(") and t.endswith(")"):
         neg, t = True, t[1:-1]
-    t = t.replace("\xa0", "").replace(" ", "").replace("€", "").replace("EUR", "")
-    if decimal == ",":
-        t = t.replace(".", "").replace(",", ".")  # milliers '.', décimale ','
-    else:
-        t = t.replace(",", "")  # milliers ','
+    t = t.replace("\xa0", "").replace(" ", "").replace(" ", "").replace("€", "").replace("EUR", "")
+    if t.startswith("+"):
+        t = t[1:]
+    if t.startswith("-"):
+        neg = not neg
+        t = t[1:]
+    if not t:
+        return None
+
+    has_dot, has_comma = "." in t, "," in t
+    if has_dot and has_comma:
+        # Le séparateur le plus à droite est la décimale ; l'autre = milliers.
+        if t.rfind(",") > t.rfind("."):
+            t = t.replace(".", "").replace(",", ".")
+        else:
+            t = t.replace(",", "")
+    elif has_comma:
+        # Virgule seule : décimale si 1–2 chiffres après (format FR), sinon milliers.
+        t = t.replace(",", ".") if len(t.rsplit(",", 1)[1]) <= 2 else t.replace(",", "")
+    elif has_dot and t.count(".") > 1:
+        # Plusieurs points = séparateurs de milliers (ex. "1.234.567").
+        t = t.replace(".", "")
+
     try:
         v = float(t)
     except ValueError:
