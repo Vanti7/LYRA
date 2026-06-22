@@ -14,6 +14,7 @@ les exceptions (pas de `print` qui avale l'erreur) : c'est au consommateur
 from datetime import datetime
 
 from backend.db import get_connection
+from backend.services.account_service import normalize_account
 
 
 class BudgetService:
@@ -47,7 +48,13 @@ class BudgetService:
                 ORDER BY date DESC
                 """
             )
-            return [dict(row) for row in c.fetchall()]
+            txs = [dict(row) for row in c.fetchall()]
+            # Normalise le compte (zéros initiaux) pour rester cohérent avec la
+            # vue Comptes (sinon le filtre par compte ne correspondrait pas).
+            for t in txs:
+                if "account" in t:
+                    t["account"] = normalize_account(t["account"])
+            return txs
         finally:
             conn.close()
 

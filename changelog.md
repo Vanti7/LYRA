@@ -1,5 +1,12 @@
 ## CHANGELOG
 
+## V.0.12.1
+
+Correctif : patrimoine doublé (même compte compté deux fois)
+
+- ✅ **CORRIGÉ** : un même compte Boursorama apparaissait deux fois selon le format du numéro (`40953954` vs `00040953954`), gonflant le patrimoine (ancien solde positif additionné au solde réel négatif). `normalize_account()` fusionne désormais ces comptes (zéros initiaux), côté agrégation **et** sortie des transactions (filtre cohérent). Voir BUGS.md
+- 91 tests verts
+
 ## V.0.12.0
 
 Patrimoine sur l'Accueil, filtre par compte, vue par période

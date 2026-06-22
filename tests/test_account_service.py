@@ -84,6 +84,23 @@ def test_multiple_accounts_aggregated(service, factory):
     assert {a["account"] for a in ov["accounts"]} == {"A", "C"}
 
 
+def test_accounts_merge_leading_zeros(service, factory):
+    # Même compte écrit avec/sans zéros initiaux -> un seul compte, dernier solde.
+    _seed(
+        factory,
+        [
+            ("2026-05-29", "income", "x", 100.0, "Salaire", "40953954", "BoursoBank", 2806.16),
+            ("2026-06-15", "expense", "y", 50.0, "Alimentation", "00040953954", "BoursoBank", -655.84),
+        ],
+    )
+    ov = service.overview()
+    bourso = [a for a in ov["accounts"] if a["bank"] == "BoursoBank"]
+    assert len(bourso) == 1
+    assert bourso[0]["balance"] == -655.84
+    assert bourso[0]["transaction_count"] == 2
+    assert ov["total_balance"] == -655.84
+
+
 def test_manual_transactions_without_account_use_net(service, factory):
     _seed(
         factory,

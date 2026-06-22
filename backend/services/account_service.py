@@ -15,6 +15,25 @@ from backend.db import get_connection
 DEFAULT_ACCOUNT_NAME = "Compte principal"
 
 
+def normalize_account(acc):
+    """Normalise un identifiant de compte pour la déduplication.
+
+    Les exports d'une même banque écrivent parfois le numéro de compte
+    différemment (zéros initiaux : '40953954' vs '00040953954'). On retire les
+    zéros de tête des identifiants purement numériques pour ne pas créer deux
+    comptes distincts (ce qui doublonnerait le patrimoine). Retourne None pour
+    un compte vide.
+    """
+    if not acc:
+        return None
+    a = str(acc).strip()
+    if not a:
+        return None
+    if a.isdigit():
+        a = a.lstrip("0") or "0"
+    return a
+
+
 class AccountService:
     def __init__(self, connection_factory=get_connection):
         self._connect = connection_factory
@@ -44,15 +63,15 @@ class AccountService:
 
         groups: dict = {}
         for r in rows:
-            key = r["account"] or ""
+            norm = normalize_account(r["account"]) or ""
+            bank = r["bank"] or ""
+            key = (norm, bank)
             g = groups.setdefault(
                 key,
-                {"account": key, "bank": None, "count": 0, "net": 0.0, "latest_balance": None, "last_date": None},
+                {"account": norm, "bank": bank, "count": 0, "net": 0.0, "latest_balance": None, "last_date": None},
             )
             g["count"] += 1
             g["net"] += r["amount"] if r["type"] == "income" else -r["amount"]
-            if r["bank"]:
-                g["bank"] = r["bank"]
             # Lignes triées par (date, id) croissants : la dernière valeur non nulle
             # rencontrée est donc le solde le plus récent.
             if r["balance"] is not None:
@@ -61,12 +80,12 @@ class AccountService:
                 g["last_date"] = r["date"]
 
         accounts = []
-        for key, g in groups.items():
+        for g in groups.values():
             balance = g["latest_balance"] if g["latest_balance"] is not None else g["net"]
             accounts.append(
                 {
-                    "account": key,
-                    "name": key or DEFAULT_ACCOUNT_NAME,
+                    "account": g["account"],
+                    "name": g["account"] or DEFAULT_ACCOUNT_NAME,
                     "bank": g["bank"] or "—",
                     "balance": round(float(balance), 2),
                     "transaction_count": g["count"],

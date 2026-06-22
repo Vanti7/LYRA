@@ -2,6 +2,12 @@
 
 ## À corriger / À investiguer
 
+### [Comptes] Patrimoine doublé : même compte compté deux fois (zéros initiaux)
+
+- **Symptôme** : patrimoine total très surévalué (positif alors qu'il devrait être négatif).
+- **Constat** : un même compte Boursorama apparaissait **deux fois** (`40953954` et `00040953954`) car l'export de juin écrivait le numéro avec des zéros initiaux. L'agrégation les traitait comme deux comptes et **additionnait l'ancien solde** (mai, +2806 €) au solde réel (juin, -655 €).
+- ✅ **CORRIGÉ (v0.12.1)** : `backend/services/account_service.py::normalize_account()` retire les zéros initiaux des numéros purement numériques ; l'agrégation groupe par (compte normalisé, banque), et la normalisation est aussi appliquée à la sortie des transactions (cohérence du filtre par compte). Patrimoine réel recalculé : **-624,81 €**.
+
 ### [Catégories] Connexion non fermée sur erreur → « database is locked »
 
 - **Symptôme** : après une tentative d'ajout de catégorie en doublon (réponse 409), la requête suivante (modification/suppression) échouait avec `sqlite3.OperationalError: database is locked`.
