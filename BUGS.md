@@ -2,6 +2,12 @@
 
 ## À corriger / À investiguer
 
+### [Catégories] Connexion non fermée sur erreur → « database is locked »
+
+- **Symptôme** : après une tentative d'ajout de catégorie en doublon (réponse 409), la requête suivante (modification/suppression) échouait avec `sqlite3.OperationalError: database is locked`.
+- **Constat** : `backend/categories.py` (`add_category`, `update_category`, `delete_category`) ne fermait pas la connexion en cas d'exception (pas de `try/finally`) et ne faisait pas de `rollback`. Sur `IntegrityError` (contrainte de nom unique), la transaction implicite restait ouverte avec un verrou, bloquant les écritures suivantes dans le même thread.
+- ✅ **CORRIGÉ (v0.10.1)** : `try` / `except: rollback()` / `finally: close()` sur les trois fonctions d'écriture.
+
 ### [DB] Migration legacy destructrice + colonne `subcategory` manquante (suite du bug v0.9.3)
 
 - **Symptôme** : au démarrage de l'API (`uvicorn api.main:app`), `init_db()` plante avec `sqlite3.OperationalError: no such column: subcategory`. Plus grave : même sans ce crash, la migration aurait exécuté un `DROP TABLE transactions` puis remplacé la table par une `transactions_new` vide, effaçant les 244 transactions réelles.

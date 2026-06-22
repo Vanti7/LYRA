@@ -1,5 +1,15 @@
 ## CHANGELOG
 
+## V.0.10.1
+
+Gestion des catégories (API + écran) + correctif connexions
+
+- API : router `categories` (CRUD) sur `backend/categories.py` — `GET/POST/PATCH/DELETE /api/categories`, doublon de nom → 409
+- Front : nouvel onglet **Catégories** — ajout (segmenté Dépense/Revenu), listes Dépenses/Revenus, **édition inline** et **suppression**
+- ✅ **CORRIGÉ** : `backend/categories.py` laissait une connexion ouverte (sans rollback) en cas d'erreur, verrouillant la base (« database is locked ») ; ajout de `try`/`rollback`/`finally close`. Voir BUGS.md
+- Roadmap (`docs/ROADMAP_LYRA.md`) mise à jour : état actuel + pivot web acté
+- 66 tests verts
+
 ## V.0.10.0
 
 Restructuration du front en application multi-vues (navigation premium)

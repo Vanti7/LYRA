@@ -72,3 +72,18 @@ class MonthlyFlow(BaseModel):
     month: str
     income: float
     expense: float
+
+
+class CategoryIn(BaseModel):
+    """Payload de création/modification d'une catégorie."""
+
+    name: str = Field(min_length=1)
+    type: Literal["revenu", "depense"]
+
+
+class Category(BaseModel):
+    """Catégorie (revenu/dépense)."""
+
+    id: int
+    name: str
+    type: str

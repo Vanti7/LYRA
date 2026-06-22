@@ -12,6 +12,31 @@
 
 ---
 
+## ✅ ÉTAT ACTUEL (mis à jour le 2026-06-22)
+
+> **Pivot assumé** : on exécute l'**Option A (PC → Web)**. Le desktop PyQt6/QML
+> reste fonctionnel, mais l'effort porte désormais sur la version **web** (React
+> PWA + FastAPI), cible « le budget partout ». Cf `docs/MIGRATION_WEB.md`.
+
+**Déjà livré (branche `feature/web-migration`)**
+- ✅ Backend Python découplé de Qt en services purs (budget, banque, analyse) — réutilisables par l'API
+- ✅ **API REST FastAPI** : transactions, synthèse, épargne, banque (GoCardless), analyse — doc auto `/docs`
+- ✅ **Front React + Vite + Tailwind v4 + PWA**, mobile-first, identité visuelle premium « midnight blue »
+- ✅ Application **multi-vues** (react-router) : Accueil · Transactions (recherche/filtre) · Analyse
+- ✅ **Graphiques** interactifs (donut dépenses par catégorie + flux mensuels, Recharts)
+- ✅ Import Boursorama (XLSX/CSV) + moteur de règles (catégorisation regex) — côté moteur, testés
+- ✅ Suite de tests (65) verte
+
+**Reste à faire (Phase 2 Web)**
+- ⬜ Gestion des catégories (écran + API CRUD) — *en cours*
+- ⬜ Import Boursorama exposé via le web (upload)
+- ⬜ Auth multi-user + couche `repositories/` PostgreSQL
+- ⬜ Offline (IndexedDB) puis synchronisation chiffrée entre appareils (= Phase 3 « local-first »)
+
+> Stack effectif : Recharts (au lieu de Chart.js/D3), Tailwind v4, TypeScript, react-router.
+
+---
+
 ## 🎯 PHASE 1 : FINALISATION VERSION PC (2-3 mois)
 
 ### **SPRINT 1.1 : Synchronisation Sécurisée (2 semaines)**

@@ -39,6 +39,17 @@ export interface MonthlyFlow {
   expense: number
 }
 
+export interface Category {
+  id: number
+  name: string
+  type: 'revenu' | 'depense'
+}
+
+export interface NewCategory {
+  name: string
+  type: 'revenu' | 'depense'
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -63,4 +74,14 @@ export const api = {
   getExpensesByCategory: () => request<CategoryAmount[]>('/api/analysis/expenses-by-category'),
   getMonthlyFlows: (months = 6) =>
     request<MonthlyFlow[]>(`/api/analysis/monthly-flows?months=${months}`),
+  getCategories: (type?: 'revenu' | 'depense') =>
+    request<Category[]>(`/api/categories${type ? `?type=${type}` : ''}`),
+  createCategory: (c: NewCategory) =>
+    request<Category>('/api/categories', { method: 'POST', body: JSON.stringify(c) }),
+  updateCategory: (id: number, c: NewCategory) =>
+    request<Category>(`/api/categories/${id}`, { method: 'PATCH', body: JSON.stringify(c) }),
+  deleteCategory: async (id: number) => {
+    const res = await fetch(`${BASE_URL}/api/categories/${id}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  },
 }

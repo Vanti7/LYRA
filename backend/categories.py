@@ -65,18 +65,31 @@ def create_categories_table():
 def add_category(name, type_):
     """Ajoute une nouvelle catégorie."""
     conn = get_connection()
-    c = conn.cursor()
-    c.execute("INSERT INTO categories (name, type) VALUES (?, ?)", (name, type_))
-    conn.commit()
-    conn.close()
+    try:
+        c = conn.cursor()
+        c.execute("INSERT INTO categories (name, type) VALUES (?, ?)", (name, type_))
+        conn.commit()
+    except Exception:
+        # Sur IntegrityError (nom dupliqué), la transaction implicite reste
+        # ouverte et garde un verrou : rollback explicite avant de fermer,
+        # sinon la base reste verrouillée ("database is locked").
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def delete_category(category_id):
     """Supprime une catégorie par son ID."""
     conn = get_connection()
-    c = conn.cursor()
-    c.execute("DELETE FROM categories WHERE id = ?", (category_id,))
-    conn.commit()
-    conn.close()
+    try:
+        c = conn.cursor()
+        c.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def get_categories(type_=None):
     """Récupère la liste des catégories, filtrées par type si précisé."""
@@ -93,13 +106,18 @@ def get_categories(type_=None):
 def update_category(category_id, new_name, new_type):
     """Modifie le nom et/ou le type d'une catégorie existante."""
     conn = get_connection()
-    c = conn.cursor()
-    c.execute(
-        "UPDATE categories SET name = ?, type = ? WHERE id = ?",
-        (new_name, new_type, category_id)
-    )
-    conn.commit()
-    conn.close()
+    try:
+        c = conn.cursor()
+        c.execute(
+            "UPDATE categories SET name = ?, type = ? WHERE id = ?",
+            (new_name, new_type, category_id)
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 # Nouvelles fonctions pour les sous-catégories
 

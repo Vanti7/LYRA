@@ -1,11 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { House, ArrowLeftRight, ChartPie } from 'lucide-react'
+import { House, ArrowLeftRight, ChartPie, Tags } from 'lucide-react'
 import { useBudget } from '../data/BudgetContext'
 
 const NAV = [
   { to: '/', label: 'Accueil', Icon: House, end: true },
   { to: '/transactions', label: 'Transactions', Icon: ArrowLeftRight, end: false },
   { to: '/analyse', label: 'Analyse', Icon: ChartPie, end: false },
+  { to: '/categories', label: 'Catégories', Icon: Tags, end: false },
 ]
 
 export default function Layout() {
@@ -66,7 +67,7 @@ function BottomNav() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 rounded-xl px-5 py-2 text-[11px] font-medium transition ${
+              `flex flex-col items-center gap-0.5 rounded-xl px-3.5 py-2 text-[10px] font-medium transition sm:px-4 sm:text-[11px] ${
                 isActive ? 'bg-violet-500/20 text-violet-200' : 'text-white/50 hover:text-white/80'
               }`
             }

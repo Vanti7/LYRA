@@ -98,6 +98,34 @@ def test_analysis_monthly_flows(client):
     assert isinstance(r.json(), list)
 
 
+def test_categories_crud(client):
+    r = client.get("/api/categories")
+    assert r.status_code == 200
+    assert len(r.json()) > 0  # défauts semés au démarrage
+
+    r = client.post("/api/categories", json={"name": "TestCat", "type": "depense"})
+    assert r.status_code == 201
+    cid = r.json()["id"]
+    assert r.json()["name"] == "TestCat"
+
+    # doublon -> 409
+    r = client.post("/api/categories", json={"name": "TestCat", "type": "depense"})
+    assert r.status_code == 409
+
+    # update
+    r = client.patch(f"/api/categories/{cid}", json={"name": "TestCat2", "type": "revenu"})
+    assert r.status_code == 200
+    assert r.json()["name"] == "TestCat2"
+
+    # filtre par type
+    r = client.get("/api/categories?type=revenu")
+    assert any(c["name"] == "TestCat2" for c in r.json())
+
+    # delete
+    r = client.delete(f"/api/categories/{cid}")
+    assert r.status_code == 204
+
+
 def test_banking_requires_token(client, monkeypatch):
     monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
     r = client.get("/api/banking/institutions?country=France")
