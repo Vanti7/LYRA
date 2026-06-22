@@ -105,3 +105,23 @@ class AccountsOverview(BaseModel):
 
     total_balance: float
     accounts: list[Account]
+
+
+class ImportSource(BaseModel):
+    """Banque/format supporté par l'import."""
+
+    source: str
+    bank: str
+    needs_validation: bool
+
+
+class ImportResult(BaseModel):
+    """Synthèse d'un import de relevé."""
+
+    file: str
+    source: str
+    rows_read: int
+    imported: int
+    skipped_duplicates: int
+    skipped_invalid: int
+    uncategorized: int

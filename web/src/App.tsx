@@ -6,6 +6,7 @@ import Transactions from './pages/Transactions'
 import Analyse from './pages/Analyse'
 import Categories from './pages/Categories'
 import Accounts from './pages/Accounts'
+import Import from './pages/Import'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="comptes" element={<Accounts />} />
+            <Route path="import" element={<Import />} />
             <Route path="transactions" element={<Transactions />} />
             <Route path="analyse" element={<Analyse />} />
             <Route path="categories" element={<Categories />} />

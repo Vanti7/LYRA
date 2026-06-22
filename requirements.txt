@@ -30,6 +30,7 @@ PyYAML>=6.0
 # API web (migration — Phase 1)
 fastapi>=0.110
 uvicorn[standard]>=0.27
+python-multipart>=0.0.9  # upload de fichiers (import de relevés)
 
 # Tests
 pytest>=7.4

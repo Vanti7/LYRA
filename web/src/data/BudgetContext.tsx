@@ -9,6 +9,8 @@ interface BudgetCtx {
   /** Incrémenté à chaque mutation : sert de clé de rafraîchissement (graphiques). */
   reloadKey: number
   refresh: () => Promise<void>
+  /** Recharge les données ET incrémente reloadKey (à appeler après toute mutation externe, ex. import). */
+  notifyChanged: () => Promise<void>
   addTransaction: (tx: NewTransaction) => Promise<void>
 }
 
@@ -34,10 +36,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function addTransaction(tx: NewTransaction) {
-    await api.createTransaction(tx)
+  async function notifyChanged() {
     await refresh()
     setReloadKey((k) => k + 1)
+  }
+
+  async function addTransaction(tx: NewTransaction) {
+    await api.createTransaction(tx)
+    await notifyChanged()
   }
 
   useEffect(() => {
@@ -45,7 +51,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <Ctx.Provider value={{ summary, transactions, loading, error, reloadKey, refresh, addTransaction }}>
+    <Ctx.Provider
+      value={{ summary, transactions, loading, error, reloadKey, refresh, notifyChanged, addTransaction }}
+    >
       {children}
     </Ctx.Provider>
   )

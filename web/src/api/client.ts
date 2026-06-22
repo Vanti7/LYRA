@@ -53,6 +53,22 @@ export interface AccountsOverview {
   accounts: Account[]
 }
 
+export interface ImportSource {
+  source: string
+  bank: string
+  needs_validation: boolean
+}
+
+export interface ImportResult {
+  file: string
+  source: string
+  rows_read: number
+  imported: number
+  skipped_duplicates: number
+  skipped_invalid: number
+  uncategorized: number
+}
+
 export interface Category {
   id: number
   name: string
@@ -86,6 +102,18 @@ export const api = {
       body: JSON.stringify(tx),
     }),
   getAccounts: () => request<AccountsOverview>('/api/accounts'),
+  getImportSources: () => request<ImportSource[]>('/api/imports/sources'),
+  importStatement: async (file: File, source: string): Promise<ImportResult> => {
+    const form = new FormData()
+    form.append('source', source)
+    form.append('file', file)
+    const res = await fetch(`${BASE_URL}/api/imports`, { method: 'POST', body: form })
+    if (!res.ok) {
+      const detail = await res.text()
+      throw new Error(`${res.status} — ${detail}`)
+    }
+    return res.json() as Promise<ImportResult>
+  },
   getExpensesByCategory: () => request<CategoryAmount[]>('/api/analysis/expenses-by-category'),
   getMonthlyFlows: (months = 6) =>
     request<MonthlyFlow[]>(`/api/analysis/monthly-flows?months=${months}`),

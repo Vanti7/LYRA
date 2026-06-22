@@ -1,5 +1,14 @@
 ## CHANGELOG
 
+## V.0.11.2
+
+Écran d'import de relevés (web)
+
+- API : `POST /api/imports` (upload multipart `.csv`/`.xlsx` + `source`) → importeur générique + moteur de règles pour la catégorisation, renvoie la synthèse ; `GET /api/imports/sources` liste les banques supportées. Ajout de la dépendance `python-multipart`
+- Front : page **Import** (sélecteur de banque, upload, synthèse lues/importées/doublons/non catégorisées), accessible via le bouton « Importer un relevé » de la page Comptes ; rafraîchit toutes les vues après import (`notifyChanged`)
+- Bandeau d'avertissement pour les formats `needs_validation` (SG/Bling)
+- 79 tests verts
+
 ## V.0.11.1
 
 Import multi-banques : Revolut, N26, Société Générale, Bling

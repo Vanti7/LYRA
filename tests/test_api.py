@@ -140,6 +140,37 @@ def test_accounts_overview(client):
     assert body["accounts"][0]["name"] == "Compte principal"
 
 
+def test_import_sources(client):
+    r = client.get("/api/imports/sources")
+    assert r.status_code == 200
+    assert any(s["source"] == "boursorama" for s in r.json())
+
+
+def test_import_upload_revolut(client):
+    csv = (
+        "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n"
+        "CARD_PAYMENT,Current,2026-06-01 10:00:00,2026-06-01 10:00:00,Carrefour,-23.50,0.00,EUR,COMPLETED,1976.50\n"
+    )
+    r = client.post(
+        "/api/imports",
+        data={"source": "revolut"},
+        files={"file": ("revolut.csv", csv, "text/csv")},
+    )
+    assert r.status_code == 200
+    assert r.json()["imported"] == 1
+    accounts = client.get("/api/accounts").json()["accounts"]
+    assert any(a["bank"] == "Revolut" for a in accounts)
+
+
+def test_import_bad_source(client):
+    r = client.post(
+        "/api/imports",
+        data={"source": "inconnue"},
+        files={"file": ("x.csv", "a,b\n1,2\n", "text/csv")},
+    )
+    assert r.status_code == 400
+
+
 def test_banking_requires_token(client, monkeypatch):
     monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
     r = client.get("/api/banking/institutions?country=France")

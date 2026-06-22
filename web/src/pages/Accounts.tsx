@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Landmark } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Landmark, Plus } from 'lucide-react'
 import { api, type Account, type AccountsOverview } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, fmtDate } from '../lib/ui'
@@ -67,10 +68,13 @@ export default function Accounts() {
         )}
       </section>
 
-      <p className="px-1 text-xs leading-relaxed text-white/30">
-        Les comptes sont agrégés depuis tes transactions. Ajoute un compte en important un relevé
-        (Boursorama / CSV) — bientôt disponible.
-      </p>
+      <Link
+        to="/import"
+        className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-4 text-sm font-medium text-white/70 transition hover:border-violet-500/40 hover:text-white"
+      >
+        <Plus size={16} strokeWidth={2.5} />
+        Importer un relevé
+      </Link>
     </div>
   )
 }
