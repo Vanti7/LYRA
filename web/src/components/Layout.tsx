@@ -1,9 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { House, Wallet, ArrowLeftRight, ChartPie, Settings } from 'lucide-react'
+import { House, Target, Wallet, ArrowLeftRight, ChartPie, Settings } from 'lucide-react'
 import { useBudget } from '../data/BudgetContext'
 
 const NAV = [
   { to: '/', label: 'Accueil', Icon: House, end: true },
+  { to: '/budget', label: 'Budget', Icon: Target, end: false },
   { to: '/comptes', label: 'Comptes', Icon: Wallet, end: false },
   { to: '/transactions', label: 'Transactions', Icon: ArrowLeftRight, end: false },
   { to: '/analyse', label: 'Analyse', Icon: ChartPie, end: false },
@@ -72,20 +73,20 @@ function TopBar() {
 
 function BottomNav() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-center pb-[max(env(safe-area-inset-bottom),14px)] pt-2">
-      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-[#0A0E1A]/85 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] bg-[#0A0E1A]/90 pb-[max(env(safe-area-inset-bottom),6px)] backdrop-blur-xl">
+      <div className="mx-auto flex max-w-3xl items-stretch">
         {NAV.map(({ to, label, Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 rounded-xl px-3.5 py-2 text-[10px] font-medium transition sm:px-4 sm:text-[11px] ${
-                isActive ? 'bg-violet-500/20 text-violet-200' : 'text-white/50 hover:text-white/80'
+              `flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium transition ${
+                isActive ? 'text-violet-300' : 'text-white/45 hover:text-white/75'
               }`
             }
           >
-            <Icon size={18} strokeWidth={2.2} />
+            <Icon size={19} strokeWidth={2.2} />
             <span>{label}</span>
           </NavLink>
         ))}

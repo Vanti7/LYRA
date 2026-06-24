@@ -71,6 +71,11 @@ export interface ImportResult {
   uncategorized: number
 }
 
+export interface BudgetItem {
+  category: string
+  amount: number
+}
+
 export interface Category {
   id: number
   name: string
@@ -104,6 +109,16 @@ export const api = {
       body: JSON.stringify(tx),
     }),
   getAccounts: () => request<AccountsOverview>('/api/accounts'),
+  getBudgets: () => request<BudgetItem[]>('/api/budgets'),
+  setBudget: (category: string, amount: number) =>
+    request<BudgetItem>(`/api/budgets/${encodeURIComponent(category)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ amount }),
+    }),
+  deleteBudget: async (category: string) => {
+    const res = await fetch(`${BASE_URL}/api/budgets/${encodeURIComponent(category)}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  },
   getImportSources: () => request<ImportSource[]>('/api/imports/sources'),
   importStatement: async (
     file: File,

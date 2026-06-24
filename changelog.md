@@ -1,5 +1,18 @@
 ## CHANGELOG
 
+## V.0.13.0
+
+Budgétisation — LYRA devient un vrai gestionnaire de budget
+
+- Nouvel onglet **Budget** (mensuel, navigation ◄ ►) mêlant les trois approches :
+  - **Plafonds par catégorie** : budget mensuel + dépensé/restant + barre de progression (vert/ambre/rouge selon le dépassement), édition inline, ajout/suppression
+  - **À assigner** = revenus − total budgété (esprit enveloppes / base zéro)
+  - **Reste à vivre** = revenus − dépensé réel
+- API : table `budgets` + `BudgetPlanService` + `GET/PUT/DELETE /api/budgets`
+- Suivi (dépensé vs budget) calculé côté front depuis les transactions du mois
+- Navigation repensée en **barre pleine largeur à 5 onglets** : Accueil · Budget · Comptes · Transactions · Analyse
+- 96 tests verts
+
 ## V.0.12.3
 
 Analyse par période
