@@ -1,5 +1,13 @@
 ## CHANGELOG
 
+## V.0.12.3
+
+Analyse par période
+
+- Le donut « Dépenses par catégorie » et l'histogramme « Flux » suivent désormais le **sélecteur de période** (ajouté aussi sur la page Analyse)
+- L'histogramme **adapte sa granularité** : par jour en vue Mois, par mois en vue Année/Tout
+- Agrégation calculée côté client à partir des transactions de la période (réactif, sans requête supplémentaire ; les endpoints `/api/analysis/*` restent disponibles mais ne sont plus utilisés par le front)
+
 ## V.0.12.2
 
 Importer un relevé dans un compte existant

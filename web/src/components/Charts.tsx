@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
 import {
   PieChart,
   Pie,
@@ -11,39 +11,68 @@ import {
   CartesianGrid,
   ResponsiveContainer,
 } from 'recharts'
-import { api, type CategoryAmount, type MonthlyFlow } from '../api/client'
+import type { Transaction } from '../api/client'
+import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, eur0, fmtMonth } from '../lib/ui'
+import type { Granularity } from '../lib/period'
 
-export default function Analytics({ reloadKey = 0 }: { reloadKey?: number }) {
-  const [cats, setCats] = useState<CategoryAmount[]>([])
-  const [flows, setFlows] = useState<MonthlyFlow[]>([])
-  const [loading, setLoading] = useState(true)
+interface CatSlice {
+  category: string
+  total: number
+}
+interface FlowBucket {
+  key: string
+  label: string
+  Revenus: number
+  Dépenses: number
+}
 
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    Promise.all([api.getExpensesByCategory(), api.getMonthlyFlows(6)])
-      .then(([c, f]) => {
-        if (!active) return
-        setCats(c)
-        setFlows(f)
-      })
-      .catch(() => {})
-      .finally(() => active && setLoading(false))
-    return () => {
-      active = false
-    }
-  }, [reloadKey])
+function expensesByCategory(txs: Transaction[]): CatSlice[] {
+  const m = new Map<string, number>()
+  for (const t of txs) {
+    if (t.type === 'expense') m.set(t.category, (m.get(t.category) ?? 0) + t.amount)
+  }
+  return Array.from(m, ([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total)
+}
+
+function flowsByBucket(txs: Transaction[], g: Granularity): FlowBucket[] {
+  const byMonth = g === 'year' || g === 'all'
+  const map = new Map<string, FlowBucket>()
+  for (const t of txs) {
+    const key = byMonth ? t.date.slice(0, 7) : t.date
+    const label = byMonth ? fmtMonth(key) : String(Number(t.date.slice(8, 10)))
+    const e = map.get(key) ?? { key, label, Revenus: 0, Dépenses: 0 }
+    if (t.type === 'income') e.Revenus += t.amount
+    else e.Dépenses += t.amount
+    map.set(key, e)
+  }
+  return Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key))
+}
+
+const FLOWS_SUBTITLE: Record<Granularity, string> = {
+  day: 'Mouvements du jour',
+  month: 'Par jour',
+  year: 'Par mois',
+  all: 'Par mois',
+}
+
+export default function Analytics() {
+  const { periodTransactions, period } = useBudget()
+  const cats = useMemo(() => expensesByCategory(periodTransactions), [periodTransactions])
+  const flows = useMemo(
+    () => flowsByBucket(periodTransactions, period.granularity),
+    [periodTransactions, period.granularity],
+  )
 
   return (
     <section className="grid grid-cols-1 gap-4">
-      <ExpensesDonut data={cats} loading={loading} />
-      <MonthlyBars data={flows} loading={loading} />
+      <ExpensesDonut data={cats} />
+      <FlowsBars data={flows} subtitle={FLOWS_SUBTITLE[period.granularity]} />
     </section>
   )
 }
 
-function ExpensesDonut({ data, loading }: { data: CategoryAmount[]; loading: boolean }) {
+function ExpensesDonut({ data }: { data: CatSlice[] }) {
   const total = data.reduce((s, d) => s + d.total, 0)
   const top = data.slice(0, 6)
   const rest = data.slice(6)
@@ -53,11 +82,9 @@ function ExpensesDonut({ data, loading }: { data: CategoryAmount[]; loading: boo
   return (
     <div className={`${card} p-5`}>
       <h2 className="text-sm font-semibold text-white/80">Dépenses par catégorie</h2>
-      <p className="mb-4 mt-0.5 text-xs text-white/40">Répartition de toutes les dépenses</p>
+      <p className="mb-4 mt-0.5 text-xs text-white/40">Sur la période sélectionnée</p>
 
-      {loading ? (
-        <ChartSkeleton />
-      ) : slices.length === 0 ? (
+      {slices.length === 0 ? (
         <Empty />
       ) : (
         <div className="flex flex-col items-center gap-5 sm:flex-row">
@@ -109,28 +136,20 @@ function ExpensesDonut({ data, loading }: { data: CategoryAmount[]; loading: boo
   )
 }
 
-function MonthlyBars({ data, loading }: { data: MonthlyFlow[]; loading: boolean }) {
-  const chartData = data.map((d) => ({
-    month: fmtMonth(d.month),
-    Revenus: d.income,
-    Dépenses: d.expense,
-  }))
-
+function FlowsBars({ data, subtitle }: { data: FlowBucket[]; subtitle: string }) {
   return (
     <div className={`${card} p-5`}>
-      <h2 className="text-sm font-semibold text-white/80">Flux mensuels</h2>
-      <p className="mb-4 mt-0.5 text-xs text-white/40">Revenus et dépenses, 6 derniers mois</p>
+      <h2 className="text-sm font-semibold text-white/80">Flux</h2>
+      <p className="mb-4 mt-0.5 text-xs text-white/40">{subtitle}</p>
 
-      {loading ? (
-        <ChartSkeleton />
-      ) : chartData.length === 0 ? (
+      {data.length === 0 ? (
         <Empty />
       ) : (
         <div className="h-56 w-full">
           <ResponsiveContainer>
-            <BarChart data={chartData} margin={{ top: 8, right: 4, left: -16, bottom: 0 }}>
+            <BarChart data={data} margin={{ top: 8, right: 4, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="month" tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 12 }} axisLine={false} tickLine={false} />
+              <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.45)', fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis
                 tick={{ fill: 'rgba(255,255,255,0.35)', fontSize: 11 }}
                 axisLine={false}
@@ -176,10 +195,6 @@ function BarTip({ active, payload, label }: any) {
   )
 }
 
-function ChartSkeleton() {
-  return <div className="h-48 w-full animate-pulse rounded-xl bg-white/[0.04]" />
-}
-
 function Empty() {
-  return <div className="flex h-48 items-center justify-center text-sm text-white/40">Pas encore de données.</div>
+  return <div className="flex h-48 items-center justify-center text-sm text-white/40">Pas de données sur la période.</div>
 }
