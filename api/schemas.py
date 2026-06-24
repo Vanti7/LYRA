@@ -117,6 +117,19 @@ class ImportSource(BaseModel):
     needs_validation: bool
 
 
+class BudgetItem(BaseModel):
+    """Budget mensuel d'une catégorie."""
+
+    category: str
+    amount: float
+
+
+class BudgetIn(BaseModel):
+    """Payload de définition d'un budget."""
+
+    amount: float = Field(gt=0)
+
+
 class ImportResult(BaseModel):
     """Synthèse d'un import de relevé."""
 

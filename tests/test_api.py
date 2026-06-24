@@ -188,6 +188,25 @@ def test_import_bad_source(client):
     assert r.status_code == 400
 
 
+def test_budgets_crud(client):
+    assert client.get("/api/budgets").json() == []
+
+    r = client.put("/api/budgets/Alimentation", json={"amount": 400.0})
+    assert r.status_code == 200
+    assert r.json() == {"category": "Alimentation", "amount": 400.0}
+
+    # upsert
+    client.put("/api/budgets/Alimentation", json={"amount": 450.0})
+    assert client.get("/api/budgets").json() == [{"category": "Alimentation", "amount": 450.0}]
+
+    # montant invalide
+    assert client.put("/api/budgets/X", json={"amount": -1}).status_code == 422
+
+    # delete
+    assert client.delete("/api/budgets/Alimentation").status_code == 204
+    assert client.get("/api/budgets").json() == []
+
+
 def test_banking_requires_token(client, monkeypatch):
     monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
     r = client.get("/api/banking/institutions?country=France")

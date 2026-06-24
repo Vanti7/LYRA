@@ -88,6 +88,16 @@ def init_db():
             UNIQUE(name, parent_category_id)
         )
     """)
-    
+
+    # Create budgets table (plafond mensuel par catégorie)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL UNIQUE,
+            amount REAL NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     conn.commit()
     conn.close()
