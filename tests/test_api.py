@@ -193,11 +193,13 @@ def test_budgets_crud(client):
 
     r = client.put("/api/budgets/Alimentation", json={"amount": 400.0})
     assert r.status_code == 200
-    assert r.json() == {"category": "Alimentation", "amount": 400.0}
+    assert r.json() == {"category": "Alimentation", "amount": 400.0, "rollover": True}
 
-    # upsert
+    # upsert (rollover conservé)
     client.put("/api/budgets/Alimentation", json={"amount": 450.0})
-    assert client.get("/api/budgets").json() == [{"category": "Alimentation", "amount": 450.0}]
+    assert client.get("/api/budgets").json() == [
+        {"category": "Alimentation", "amount": 450.0, "rollover": True}
+    ]
 
     # montant invalide
     assert client.put("/api/budgets/X", json={"amount": -1}).status_code == 422
@@ -205,6 +207,47 @@ def test_budgets_crud(client):
     # delete
     assert client.delete("/api/budgets/Alimentation").status_code == 204
     assert client.get("/api/budgets").json() == []
+
+
+def test_budget_report_with_carryover(client):
+    # Mai : 200 assignés, 150 dépensés -> +50 reportés sur juin.
+    client.put("/api/budgets/assignments/Courses?month=2026-05", json={"amount": 200.0})
+    client.post(
+        "/api/transactions",
+        json={"type": "expense", "label": "Courses", "amount": 150.0,
+              "category": "Courses", "date": "2026-05-10"},
+    )
+    # Juin : revenus + assignation + dépense.
+    client.put("/api/budgets/assignments/Courses?month=2026-06", json={"amount": 200.0})
+    client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "Salaire", "amount": 2000.0,
+              "category": "Salaire", "date": "2026-06-01"},
+    )
+    client.post(
+        "/api/transactions",
+        json={"type": "expense", "label": "Courses", "amount": 100.0,
+              "category": "Courses", "date": "2026-06-10"},
+    )
+
+    rep = client.get("/api/budgets/report?month=2026-06").json()
+    assert rep["income"] == 2000.0
+    assert rep["to_assign"] == 1800.0
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["carryover"] == 50.0
+    assert row["assigned"] == 200.0
+    assert row["spent"] == 100.0
+    assert row["available"] == 150.0
+
+    # Toggle report off -> plus de carryover.
+    client.put("/api/budgets/Courses/rollover", json={"enabled": False})
+    rep = client.get("/api/budgets/report?month=2026-06").json()
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["carryover"] == 0.0
+    assert row["available"] == 100.0
+
+    # Mois invalide rejeté.
+    assert client.get("/api/budgets/report?month=2026").status_code == 422
 
 
 def test_banking_requires_token(client, monkeypatch):

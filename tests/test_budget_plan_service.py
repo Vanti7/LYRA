@@ -1,4 +1,4 @@
-"""Tests du service des budgets (plafonds par catégorie)."""
+"""Tests du service des budgets (enveloppes + report mensuel)."""
 
 import sqlite3
 
@@ -17,23 +17,67 @@ def _make_factory(path):
 
 
 @pytest.fixture
-def service(tmp_path):
+def factory(tmp_path):
     f = _make_factory(str(tmp_path / "b.db"))
     conn = f()
-    conn.execute(
+    conn.executescript(
         """
         CREATE TABLE budgets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             category TEXT NOT NULL UNIQUE,
             amount REAL NOT NULL,
+            rollover INTEGER NOT NULL DEFAULT 1,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
+        );
+        CREATE TABLE budget_assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            month TEXT NOT NULL,
+            amount REAL NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(category, month)
+        );
+        CREATE TABLE transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            type TEXT NOT NULL,
+            label TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL
+        );
         """
     )
     conn.commit()
     conn.close()
-    return BudgetPlanService(connection_factory=f)
+    return f
 
+
+@pytest.fixture
+def service(factory):
+    return BudgetPlanService(connection_factory=factory)
+
+
+def _expense(factory, date, category, amount):
+    conn = factory()
+    conn.execute(
+        "INSERT INTO transactions (date, type, label, amount, category) VALUES (?, 'expense', ?, ?, ?)",
+        (date, category, amount, category),
+    )
+    conn.commit()
+    conn.close()
+
+
+def _income(factory, date, amount):
+    conn = factory()
+    conn.execute(
+        "INSERT INTO transactions (date, type, label, amount, category) VALUES (?, 'income', 'Salaire', ?, 'Salaire')",
+        (date, amount),
+    )
+    conn.commit()
+    conn.close()
+
+
+# --- Modèle ----------------------------------------------------------------
 
 def test_set_and_list(service):
     service.set_budget("Alimentation", 400.0)
@@ -42,15 +86,100 @@ def test_set_and_list(service):
     assert b == {"Alimentation": 400.0, "Transports": 150.0}
 
 
-def test_upsert(service):
+def test_set_budget_defaults_rollover_on(service):
+    item = service.set_budget("Alimentation", 400.0)
+    assert item["rollover"] is True
+
+
+def test_upsert_preserves_rollover(service):
     service.set_budget("Alimentation", 400.0)
-    service.set_budget("Alimentation", 450.0)
-    b = service.list_budgets()
-    assert len(b) == 1
-    assert b[0]["amount"] == 450.0
+    service.set_rollover("Alimentation", False)
+    service.set_budget("Alimentation", 450.0)  # rollover non fourni -> conservé
+    item = next(x for x in service.list_budgets() if x["category"] == "Alimentation")
+    assert item["amount"] == 450.0
+    assert item["rollover"] is False
 
 
-def test_delete(service):
-    service.set_budget("Loisirs", 200.0)
+def test_set_rollover_creates_template(service):
+    service.set_rollover("Loisirs", True)
+    item = next(x for x in service.list_budgets() if x["category"] == "Loisirs")
+    assert item["rollover"] is True
+
+
+def test_delete_removes_template_and_assignments(service):
+    service.set_assignment("Loisirs", "2026-06", 200.0)
     service.delete_budget("Loisirs")
     assert service.list_budgets() == []
+    assert service.list_assignments("2026-06") == []
+
+
+# --- Assignations ----------------------------------------------------------
+
+def test_set_assignment_upsert(service):
+    service.set_assignment("Courses", "2026-06", 200.0)
+    service.set_assignment("Courses", "2026-06", 250.0)
+    a = service.list_assignments("2026-06")
+    assert a == [{"category": "Courses", "amount": 250.0}]
+
+
+def test_delete_assignment(service):
+    service.set_assignment("Courses", "2026-06", 200.0)
+    service.delete_assignment("Courses", "2026-06")
+    assert service.list_assignments("2026-06") == []
+
+
+# --- Report (carryover) ----------------------------------------------------
+
+def test_report_basic_available(service, factory):
+    service.set_assignment("Courses", "2026-06", 200.0)
+    _expense(factory, "2026-06-10", "Courses", 150.0)
+    _income(factory, "2026-06-01", 2000.0)
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["assigned"] == 200.0
+    assert row["spent"] == 150.0
+    assert row["carryover"] == 0.0
+    assert row["available"] == 50.0
+    assert rep["income"] == 2000.0
+    assert rep["to_assign"] == 1800.0
+    assert rep["rest_to_live"] == 1850.0
+
+
+def test_report_carryover_accumulates(service, factory):
+    # Mai : 200 assignés, 150 dépensés -> +50 reportés sur juin.
+    service.set_assignment("Courses", "2026-05", 200.0)
+    _expense(factory, "2026-05-10", "Courses", 150.0)
+    # Juin : 200 assignés -> disponible = 50 (report) + 200 - dépensé.
+    service.set_assignment("Courses", "2026-06", 200.0)
+    _expense(factory, "2026-06-10", "Courses", 100.0)
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["carryover"] == 50.0
+    assert row["available"] == 50.0 + 200.0 - 100.0
+
+
+def test_report_overspend_carries_negative(service, factory):
+    service.set_assignment("Courses", "2026-05", 100.0)
+    _expense(factory, "2026-05-10", "Courses", 180.0)  # dépassement -80
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["carryover"] == -80.0
+
+
+def test_report_no_rollover_resets(service, factory):
+    service.set_assignment("Loisirs", "2026-05", 100.0)
+    service.set_rollover("Loisirs", False)
+    _expense(factory, "2026-05-10", "Loisirs", 30.0)  # +70 mais report off
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Loisirs")
+    assert row["carryover"] == 0.0
+
+
+def test_report_includes_unbudgeted_spending(service, factory):
+    _expense(factory, "2026-06-10", "Imprévu", 60.0)
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Imprévu")
+    assert row["assigned"] == 0.0
+    assert row["spent"] == 60.0
+    assert row["carryover"] == 0.0
+    assert row["available"] == -60.0

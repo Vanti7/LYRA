@@ -118,16 +118,61 @@ class ImportSource(BaseModel):
 
 
 class BudgetItem(BaseModel):
-    """Budget mensuel d'une catégorie."""
+    """Modèle d'enveloppe d'une catégorie (montant par défaut + report)."""
+
+    category: str
+    amount: float
+    rollover: bool = True
+
+
+class BudgetIn(BaseModel):
+    """Payload de définition d'un modèle de budget."""
+
+    amount: float = Field(gt=0)
+    rollover: Optional[bool] = None
+
+
+class RolloverIn(BaseModel):
+    """Payload d'activation/désactivation du report d'une catégorie."""
+
+    enabled: bool
+
+
+class AssignmentIn(BaseModel):
+    """Payload d'assignation mensuelle (montant pour un mois 'YYYY-MM')."""
+
+    amount: float = Field(ge=0)
+
+
+class AssignmentItem(BaseModel):
+    """Assignation d'une catégorie pour un mois."""
 
     category: str
     amount: float
 
 
-class BudgetIn(BaseModel):
-    """Payload de définition d'un budget."""
+class BudgetReportRow(BaseModel):
+    """Ligne d'enveloppe dans le report mensuel."""
 
-    amount: float = Field(gt=0)
+    category: str
+    carryover: float
+    assigned: float
+    spent: float
+    available: float
+    rollover: bool
+    template: Optional[float] = None
+
+
+class BudgetReport(BaseModel):
+    """Vue budgétaire d'un mois avec report cumulé des enveloppes."""
+
+    month: str
+    income: float
+    assigned: float
+    spent: float
+    to_assign: float
+    rest_to_live: float
+    categories: list[BudgetReportRow]
 
 
 class ImportResult(BaseModel):

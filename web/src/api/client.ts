@@ -74,6 +74,27 @@ export interface ImportResult {
 export interface BudgetItem {
   category: string
   amount: number
+  rollover: boolean
+}
+
+export interface BudgetReportRow {
+  category: string
+  carryover: number
+  assigned: number
+  spent: number
+  available: number
+  rollover: boolean
+  template: number | null
+}
+
+export interface BudgetReport {
+  month: string // 'YYYY-MM'
+  income: number
+  assigned: number
+  spent: number
+  to_assign: number
+  rest_to_live: number
+  categories: BudgetReportRow[]
 }
 
 export interface Category {
@@ -119,6 +140,25 @@ export const api = {
     const res = await fetch(`${BASE_URL}/api/budgets/${encodeURIComponent(category)}`, { method: 'DELETE' })
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
   },
+  getBudgetReport: (month: string) =>
+    request<BudgetReport>(`/api/budgets/report?month=${month}`),
+  setAssignment: (category: string, month: string, amount: number) =>
+    request<{ category: string; amount: number }>(
+      `/api/budgets/assignments/${encodeURIComponent(category)}?month=${month}`,
+      { method: 'PUT', body: JSON.stringify({ amount }) },
+    ),
+  deleteAssignment: async (category: string, month: string) => {
+    const res = await fetch(
+      `${BASE_URL}/api/budgets/assignments/${encodeURIComponent(category)}?month=${month}`,
+      { method: 'DELETE' },
+    )
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+  },
+  setRollover: (category: string, enabled: boolean) =>
+    request<BudgetItem>(`/api/budgets/${encodeURIComponent(category)}/rollover`, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    }),
   getImportSources: () => request<ImportSource[]>('/api/imports/sources'),
   importStatement: async (
     file: File,

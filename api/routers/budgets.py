@@ -1,11 +1,18 @@
-"""Routes des budgets (plafonds mensuels par catégorie)."""
+"""Routes des budgets (enveloppes mensuelles + report)."""
 
 from typing import List
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from api.deps import get_budget_plan_service
-from api.schemas import BudgetIn, BudgetItem
+from api.schemas import (
+    AssignmentIn,
+    AssignmentItem,
+    BudgetIn,
+    BudgetItem,
+    BudgetReport,
+    RolloverIn,
+)
 from backend.services.budget_plan_service import BudgetPlanService
 
 router = APIRouter(prefix="/api/budgets", tags=["budgets"])
@@ -16,13 +23,57 @@ def list_budgets(service: BudgetPlanService = Depends(get_budget_plan_service)):
     return service.list_budgets()
 
 
+@router.get("/report", response_model=BudgetReport)
+def budget_report(
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    return service.report(month)
+
+
+@router.get("/assignments", response_model=List[AssignmentItem])
+def list_assignments(
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    return service.list_assignments(month)
+
+
+@router.put("/assignments/{category}", response_model=AssignmentItem)
+def set_assignment(
+    category: str,
+    payload: AssignmentIn,
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    return service.set_assignment(category, month, payload.amount)
+
+
+@router.delete("/assignments/{category}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_assignment(
+    category: str,
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    service.delete_assignment(category, month)
+
+
+@router.put("/{category}/rollover", response_model=BudgetItem)
+def set_rollover(
+    category: str,
+    payload: RolloverIn,
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    return service.set_rollover(category, payload.enabled)
+
+
 @router.put("/{category}", response_model=BudgetItem)
 def set_budget(
     category: str,
     payload: BudgetIn,
     service: BudgetPlanService = Depends(get_budget_plan_service),
 ):
-    return service.set_budget(category, payload.amount)
+    return service.set_budget(category, payload.amount, payload.rollover)
 
 
 @router.delete("/{category}", status_code=status.HTTP_204_NO_CONTENT)

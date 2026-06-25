@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import {
   api,
   type AccountsOverview,
-  type BudgetItem,
   type NewTransaction,
   type Summary,
   type Transaction,
@@ -13,7 +12,6 @@ interface BudgetCtx {
   summary: Summary | null
   transactions: Transaction[]
   overview: AccountsOverview | null
-  budgets: BudgetItem[]
   loading: boolean
   error: string | null
   reloadKey: number
@@ -27,8 +25,6 @@ interface BudgetCtx {
   refresh: () => Promise<void>
   notifyChanged: () => Promise<void>
   addTransaction: (tx: NewTransaction) => Promise<void>
-  setBudget: (category: string, amount: number) => Promise<void>
-  removeBudget: (category: string) => Promise<void>
 }
 
 const Ctx = createContext<BudgetCtx | null>(null)
@@ -54,7 +50,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [overview, setOverview] = useState<AccountsOverview | null>(null)
-  const [budgets, setBudgets] = useState<BudgetItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -63,16 +58,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   async function refresh() {
     try {
       setError(null)
-      const [s, txs, ov, bg] = await Promise.all([
+      const [s, txs, ov] = await Promise.all([
         api.getSummary(),
         api.getTransactions(),
         api.getAccounts(),
-        api.getBudgets(),
       ])
       setSummary(s)
       setTransactions(txs)
       setOverview(ov)
-      setBudgets(bg)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -87,16 +80,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
   async function addTransaction(tx: NewTransaction) {
     await api.createTransaction(tx)
-    await notifyChanged()
-  }
-
-  async function setBudget(category: string, amount: number) {
-    await api.setBudget(category, amount)
-    await notifyChanged()
-  }
-
-  async function removeBudget(category: string) {
-    await api.deleteBudget(category)
     await notifyChanged()
   }
 
@@ -116,7 +99,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         summary,
         transactions,
         overview,
-        budgets,
         loading,
         error,
         reloadKey,
@@ -127,8 +109,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         refresh,
         notifyChanged,
         addTransaction,
-        setBudget,
-        removeBudget,
       }}
     >
       {children}
