@@ -118,3 +118,44 @@ def test_set_savings_target_inserts_row(service, factory):
     targets = [r[0] for r in conn.execute("SELECT target_amount FROM savings").fetchall()]
     conn.close()
     assert 1000.0 in targets
+
+
+# --- Recatégorisation ------------------------------------------------------
+
+def _ids_by_label(service, label):
+    return [t["id"] for t in service.load_transactions() if t["label"] == label]
+
+
+def test_set_transaction_category_single(service):
+    service.add_expense("Boulangerie", 5.0, "Non catégorisé", "2026-06-01")
+    tx_id = _ids_by_label(service, "Boulangerie")[0]
+    updated = service.set_transaction_category(tx_id, "Alimentation")
+    assert updated == 1
+    assert service.load_transactions()[0]["category"] == "Alimentation"
+
+
+def test_set_transaction_category_apply_to_all_same_label(service):
+    for _ in range(3):
+        service.add_expense("To Robo portfolio", 67.13, "Non catégorisé", "2026-06-01")
+    service.add_expense("Autre", 10.0, "Non catégorisé", "2026-06-01")
+    tx_id = _ids_by_label(service, "To Robo portfolio")[0]
+    updated = service.set_transaction_category(tx_id, "Epargne", apply_to_all_same_label=True)
+    assert updated == 3
+    cats = {t["label"]: t["category"] for t in service.load_transactions()}
+    assert cats["To Robo portfolio"] == "Epargne"
+    assert cats["Autre"] == "Non catégorisé"  # pas touché
+
+
+def test_set_transaction_category_unknown_id(service):
+    assert service.set_transaction_category(999, "Alimentation") == 0
+
+
+def test_recategorize_uses_rules(service):
+    # 'CYLLENE' est reconnu (Salaire) ; un libellé inconnu reste non catégorisé.
+    service.add_income("VIR SEPA CYLLENE ITS", 2000.0, "Non catégorisé", "2026-06-01")
+    service.add_expense("Marchand inconnu xyz", 9.9, "Non catégorisé", "2026-06-02")
+    updated = service.recategorize_uncategorized()
+    assert updated == 1
+    cats = {t["label"]: t["category"] for t in service.load_transactions()}
+    assert cats["VIR SEPA CYLLENE ITS"] == "Salaire"
+    assert cats["Marchand inconnu xyz"] == "Non catégorisé"

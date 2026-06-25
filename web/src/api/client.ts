@@ -198,6 +198,13 @@ export const api = {
   getExpensesByCategory: () => request<CategoryAmount[]>('/api/analysis/expenses-by-category'),
   getMonthlyFlows: (months = 6) =>
     request<MonthlyFlow[]>(`/api/analysis/monthly-flows?months=${months}`),
+  setTransactionCategory: (id: number, category: string, applyToAllSameLabel = false) =>
+    request<{ updated: number }>(`/api/transactions/${id}/category`, {
+      method: 'PATCH',
+      body: JSON.stringify({ category, apply_to_all_same_label: applyToAllSameLabel }),
+    }),
+  recategorize: () =>
+    request<{ updated: number }>('/api/transactions/recategorize', { method: 'POST' }),
   getCategories: (type?: 'revenu' | 'depense') =>
     request<Category[]>(`/api/categories${type ? `?type=${type}` : ''}`),
   createCategory: (c: NewCategory) =>

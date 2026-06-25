@@ -95,6 +95,11 @@ rules:
     category: "Assurances"
     subcategory: "SB Assurances"
     type: "fixe"
+  - name: "Assurance Allianz"
+    pattern: "ALLIANZ"
+    category: "Assurances"
+    subcategory: "Allianz"
+    type: "fixe"
   - name: "Prévoyance (AMM)"
     pattern: "AMM COT PREVOYANCE|COT PREVOYANCE"
     category: "Assurances"
@@ -201,7 +206,7 @@ rules:
   # Transports / Carburant / Auto
   # ---------------------------------------------------------------------------
   - name: "Carburant & auto"
-    pattern: "\\bESSO\\b|TOTALENERGIES|TOTAL ENERGIES|\\bSHELL\\b|\\bBP\\b|FEU VERT|NORAUTO|MIDAS|\\bSTATION\\b|CARBURANT|ELEPHANT BLEU"
+    pattern: "\\bESSO\\b|TOTALENERGIES|TOTAL ENERGIES|\\bTOTAL\\b|\\bSHELL\\b|\\bBP\\b|\\bQ8\\b|\\bAVIA\\b|\\bENI\\b|FEU VERT|NORAUTO|MIDAS|CARTER ?CASH|\\bSTATION\\b|CARBURANT|ELEPHANT BLEU"
     category: "Transports"
     subcategory: "Carburant & auto"
     type: "variable"

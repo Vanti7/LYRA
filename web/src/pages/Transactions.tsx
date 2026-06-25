@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Wand2 } from 'lucide-react'
+import { api, type Transaction } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import AddTransactionForm from '../components/AddTransactionForm'
 import Activity from '../components/Activity'
@@ -8,10 +10,19 @@ import { field } from '../lib/ui'
 type Filter = 'all' | 'income' | 'expense'
 
 export default function Transactions() {
-  const { periodTransactions, loading, period, setPeriod } = useBudget()
+  const { periodTransactions, loading, period, setPeriod, notifyChanged } = useBudget()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [account, setAccount] = useState('all')
+  const [categories, setCategories] = useState<string[]>([])
+  const [recat, setRecat] = useState<string | null>(null)
+
+  useEffect(() => {
+    api
+      .getCategories()
+      .then((cs) => setCategories(cs.map((c) => c.name).sort((a, b) => a.localeCompare(b, 'fr'))))
+      .catch(() => {})
+  }, [])
 
   // Comptes présents dans la période (id de compte -> libellé banque).
   const accountMap = new Map<string, string>()
@@ -26,6 +37,22 @@ export default function Transactions() {
     const okText = q.trim() === '' || `${t.label} ${t.category}`.toLowerCase().includes(q.toLowerCase())
     return okType && okAccount && okText
   })
+
+  async function setCategory(tx: Transaction, category: string, applyAll: boolean) {
+    await api.setTransactionCategory(tx.id, category, applyAll)
+    await notifyChanged()
+  }
+
+  async function handleRecategorize() {
+    setRecat('…')
+    try {
+      const { updated } = await api.recategorize()
+      await notifyChanged()
+      setRecat(updated > 0 ? `${updated} recatégorisée${updated > 1 ? 's' : ''}` : 'Rien à recatégoriser')
+    } catch {
+      setRecat('Échec')
+    }
+  }
 
   const seg = (active: boolean) =>
     `rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
@@ -73,7 +100,25 @@ export default function Transactions() {
         </div>
       </div>
 
-      <Activity title="Transactions" transactions={filtered} loading={loading} />
+      <Activity
+        title="Transactions"
+        transactions={filtered}
+        loading={loading}
+        edit={{ categories, onSetCategory: setCategory }}
+        action={
+          <div className="flex items-center gap-2">
+            {recat && <span className="text-xs text-white/40">{recat}</span>}
+            <button
+              type="button"
+              onClick={handleRecategorize}
+              title="Ré-applique les règles aux transactions « Non catégorisé »"
+              className="flex items-center gap-1.5 rounded-lg bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-white/70 transition hover:bg-white/[0.1] hover:text-white"
+            >
+              <Wand2 size={13} /> Recatégoriser
+            </button>
+          </div>
+        }
+      />
     </div>
   )
 }

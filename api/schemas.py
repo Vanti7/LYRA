@@ -35,6 +35,19 @@ class TransactionOut(BaseModel):
     updated_at: Optional[str] = None
 
 
+class TransactionCategoryIn(BaseModel):
+    """Payload de recatégorisation d'une transaction."""
+
+    category: str = Field(min_length=1)
+    apply_to_all_same_label: bool = False
+
+
+class RecategorizeResult(BaseModel):
+    """Nombre de transactions mises à jour par une (re)catégorisation."""
+
+    updated: int
+
+
 class Summary(BaseModel):
     """Synthèse financière (revenus, dépenses, solde, épargne)."""
 

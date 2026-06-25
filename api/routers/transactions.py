@@ -7,8 +7,17 @@ from typing import List
 
 from fastapi import APIRouter, Depends, status
 
+from fastapi import HTTPException
+
 from api.deps import get_budget_service
-from api.schemas import Savings, Summary, TransactionIn, TransactionOut
+from api.schemas import (
+    RecategorizeResult,
+    Savings,
+    Summary,
+    TransactionCategoryIn,
+    TransactionIn,
+    TransactionOut,
+)
 from backend.services.budget_service import BudgetService
 
 router = APIRouter(prefix="/api", tags=["budget"])
@@ -42,6 +51,25 @@ def create_transaction(
     else:
         service.add_expense(payload.label, payload.amount, payload.category, payload.date)
     return _summary(service)
+
+
+@router.patch("/transactions/{tx_id}/category", response_model=RecategorizeResult)
+def set_transaction_category(
+    tx_id: int,
+    payload: TransactionCategoryIn,
+    service: BudgetService = Depends(get_budget_service),
+):
+    updated = service.set_transaction_category(
+        tx_id, payload.category, payload.apply_to_all_same_label
+    )
+    if updated == 0:
+        raise HTTPException(status_code=404, detail="Transaction introuvable")
+    return {"updated": updated}
+
+
+@router.post("/transactions/recategorize", response_model=RecategorizeResult)
+def recategorize(service: BudgetService = Depends(get_budget_service)):
+    return {"updated": service.recategorize_uncategorized()}
 
 
 @router.get("/summary", response_model=Summary)

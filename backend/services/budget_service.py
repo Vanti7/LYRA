@@ -82,6 +82,82 @@ class BudgetService:
         finally:
             conn.close()
 
+    def set_transaction_category(self, tx_id, category, apply_to_all_same_label=False):
+        """Change la catégorie d'une transaction (sous-catégorie remise à NULL).
+
+        Si `apply_to_all_same_label`, applique à toutes les transactions du même
+        libellé ET même type (utile pour la longue traîne : virements récurrents,
+        marchands répétés). Retourne le nombre de lignes mises à jour.
+        """
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            if apply_to_all_same_label:
+                c.execute(
+                    "SELECT label, type FROM transactions WHERE id = ?", (tx_id,)
+                )
+                row = c.fetchone()
+                if row is None:
+                    return 0
+                c.execute(
+                    """
+                    UPDATE transactions
+                    SET category = ?, subcategory = NULL, updated_at = CURRENT_TIMESTAMP
+                    WHERE label = ? AND type = ?
+                    """,
+                    (category, row["label"], row["type"]),
+                )
+            else:
+                c.execute(
+                    """
+                    UPDATE transactions
+                    SET category = ?, subcategory = NULL, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (category, tx_id),
+                )
+            conn.commit()
+            return c.rowcount
+        finally:
+            conn.close()
+
+    def recategorize_uncategorized(self, default_category="Non catégorisé"):
+        """Ré-applique le moteur de règles aux transactions non catégorisées.
+
+        Ne touche que les lignes encore en `default_category` ; chaque libellé
+        reconnu par `rules.yaml` reçoit sa catégorie. Retourne le nombre mis à
+        jour. Import paresseux du moteur pour éviter une dépendance au chargement
+        du service.
+        """
+        from backend.categorization.rules_engine import RulesEngine
+
+        engine = RulesEngine()
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                "SELECT id, label FROM transactions WHERE category = ?",
+                (default_category,),
+            )
+            pending = c.fetchall()
+            updated = 0
+            for row in pending:
+                category, subcategory, _type = engine.categorize(row["label"])
+                if category and category != default_category:
+                    c.execute(
+                        """
+                        UPDATE transactions
+                        SET category = ?, subcategory = ?, updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                        """,
+                        (category, subcategory, row["id"]),
+                    )
+                    updated += 1
+            conn.commit()
+            return updated
+        finally:
+            conn.close()
+
     def reset_data(self):
         """Vide la table des transactions."""
         conn = self._connect()

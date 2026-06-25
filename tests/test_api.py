@@ -289,6 +289,25 @@ def test_budget_recurring_endpoint(client):
     assert row["assigned"] == 0.0
 
 
+def test_transaction_recategorize_and_edit(client):
+    client.post("/api/transactions", json={"type": "income", "label": "VIR SEPA CYLLENE ITS",
+                                            "amount": 2000.0, "category": "Non catégorisé", "date": "2026-06-01"})
+    client.post("/api/transactions", json={"type": "expense", "label": "Bar du coin",
+                                            "amount": 12.0, "category": "Non catégorisé", "date": "2026-06-02"})
+
+    # Re-run des règles : seul le salaire est reconnu.
+    assert client.post("/api/transactions/recategorize").json() == {"updated": 1}
+    txs = {t["label"]: t["category"] for t in client.get("/api/transactions").json()}
+    assert txs["VIR SEPA CYLLENE ITS"] == "Salaire"
+    assert txs["Bar du coin"] == "Non catégorisé"
+
+    # Édition manuelle de la ligne restante.
+    bar_id = next(t["id"] for t in client.get("/api/transactions").json() if t["label"] == "Bar du coin")
+    r = client.patch(f"/api/transactions/{bar_id}/category", json={"category": "Sorties"})
+    assert r.status_code == 200 and r.json() == {"updated": 1}
+    assert client.patch("/api/transactions/99999/category", json={"category": "Sorties"}).status_code == 404
+
+
 def test_banking_requires_token(client, monkeypatch):
     monkeypatch.delenv("GOCARDLESS_ACCESS_TOKEN", raising=False)
     r = client.get("/api/banking/institutions?country=France")
