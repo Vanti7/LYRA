@@ -164,24 +164,29 @@ def init_db():
         )
     """)
 
-    # Create budgets table (modèle mensuel par catégorie : montant par défaut
-    # + drapeau `rollover` = le solde de l'enveloppe se reporte d'un mois sur
-    # l'autre).
+    # Create budgets table (modèle mensuel par catégorie). `amount` = montant
+    # par défaut ; `rollover` = le solde de l'enveloppe se reporte d'un mois sur
+    # l'autre ; `recurring` = mois d'ancrage 'YYYY-MM' à partir duquel le modèle
+    # s'assigne automatiquement chaque mois (NULL = non récurrente). L'ancrage
+    # borne le report : aucun historique antérieur n'est fabriqué.
     c.execute("""
         CREATE TABLE IF NOT EXISTS budgets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             category TEXT NOT NULL UNIQUE,
             amount REAL NOT NULL,
             rollover INTEGER NOT NULL DEFAULT 1,
+            recurring TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
-    # Migration : ajoute la colonne `rollover` aux bases antérieures (le CREATE
-    # ci-dessus est un no-op si la table existe déjà sans cette colonne).
-    c.execute("PRAGMA table_info(budgets)")
-    if "rollover" not in {row[1] for row in c.fetchall()}:
+    # Migration : ajoute les colonnes `rollover`/`recurring` aux bases
+    # antérieures (le CREATE ci-dessus est un no-op si la table existe déjà).
+    budget_cols = {row[1] for row in c.execute("PRAGMA table_info(budgets)").fetchall()}
+    if "rollover" not in budget_cols:
         c.execute("ALTER TABLE budgets ADD COLUMN rollover INTEGER NOT NULL DEFAULT 1")
+    if "recurring" not in budget_cols:
+        c.execute("ALTER TABLE budgets ADD COLUMN recurring TEXT")
 
     # Assignations mensuelles : montant réellement budgété pour une catégorie un
     # mois donné ('YYYY-MM'). Le `budgets.amount` n'est qu'un modèle par défaut.
