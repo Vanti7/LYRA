@@ -2,11 +2,86 @@ import sqlite3
 
 DB_FILE = 'budget.db'
 
+# Compte propriétaire : toutes les données pré-multi-user (créées avant
+# l'introduction des comptes) lui sont rattachées lors de la migration.
+# Le mot de passe reste NULL jusqu'à ce qu'il soit défini (login/register,
+# commit 2) — la ligne existe pour pouvoir cloisonner l'historique dès
+# maintenant.
+OWNER_EMAIL = 'florent.olivanti@gmail.com'
+OWNER_DISPLAY_NAME = 'Florent'
+
+# Tables « de données » à cloisonner par utilisateur (reçoivent une colonne
+# user_id pointant vers users.id).
+USER_SCOPED_TABLES = (
+    'transactions',
+    'savings',
+    'categories',
+    'subcategories',
+    'budgets',
+    'budget_assignments',
+)
+
+
 def get_connection():
     """Return a new SQLite connection."""
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _table_has_column(cursor, table, column):
+    """True si `column` existe déjà sur `table` (introspection PRAGMA)."""
+    cursor.execute(f"PRAGMA table_info({table})")
+    return any(row[1] == column for row in cursor.fetchall())
+
+
+def _migrate_to_multi_user(cursor):
+    """Introduit le multi-utilisateur de façon idempotente.
+
+    1. Crée la table `users`.
+    2. Garantit l'existence du compte propriétaire (OWNER_EMAIL).
+    3. Ajoute `user_id` à chaque table de données si absente.
+    4. Rattache toutes les lignes orphelines (user_id IS NULL) au propriétaire.
+
+    Réexécutable sans effet de bord. Les contraintes d'unicité globales
+    (categories.name, budgets.category, …) restent globales pour l'instant :
+    leur passage en unicité *par utilisateur* nécessite une reconstruction de
+    table et sera fait au commit de cloisonnement des services.
+    """
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT,
+            display_name TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Compte propriétaire (idempotent grâce au UNIQUE sur email).
+    cursor.execute(
+        "INSERT OR IGNORE INTO users (email, display_name) VALUES (?, ?)",
+        (OWNER_EMAIL, OWNER_DISPLAY_NAME),
+    )
+    cursor.execute("SELECT id FROM users WHERE email = ?", (OWNER_EMAIL,))
+    owner_id = cursor.fetchone()[0]
+
+    # Colonne user_id + backfill sur chaque table de données.
+    for table in USER_SCOPED_TABLES:
+        cursor.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name = ?",
+            (table,),
+        )
+        if cursor.fetchone() is None:
+            continue  # table pas encore créée à ce stade
+        if not _table_has_column(cursor, table, "user_id"):
+            cursor.execute(
+                f"ALTER TABLE {table} ADD COLUMN user_id INTEGER REFERENCES users(id)"
+            )
+        cursor.execute(
+            f"UPDATE {table} SET user_id = ? WHERE user_id IS NULL", (owner_id,)
+        )
+
 
 def init_db():
     """Initialize or migrate the database schema."""
@@ -89,15 +164,42 @@ def init_db():
         )
     """)
 
-    # Create budgets table (plafond mensuel par catégorie)
+    # Create budgets table (modèle mensuel par catégorie : montant par défaut
+    # + drapeau `rollover` = le solde de l'enveloppe se reporte d'un mois sur
+    # l'autre).
     c.execute("""
         CREATE TABLE IF NOT EXISTS budgets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             category TEXT NOT NULL UNIQUE,
             amount REAL NOT NULL,
+            rollover INTEGER NOT NULL DEFAULT 1,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+
+    # Migration : ajoute la colonne `rollover` aux bases antérieures (le CREATE
+    # ci-dessus est un no-op si la table existe déjà sans cette colonne).
+    c.execute("PRAGMA table_info(budgets)")
+    if "rollover" not in {row[1] for row in c.fetchall()}:
+        c.execute("ALTER TABLE budgets ADD COLUMN rollover INTEGER NOT NULL DEFAULT 1")
+
+    # Assignations mensuelles : montant réellement budgété pour une catégorie un
+    # mois donné ('YYYY-MM'). Le `budgets.amount` n'est qu'un modèle par défaut.
+    # Le report (carryover) cumule ces assignations explicites mois après mois.
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS budget_assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            month TEXT NOT NULL, -- 'YYYY-MM'
+            amount REAL NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(category, month)
+        )
+    """)
+
+    # Multi-utilisateur : table users + colonne user_id sur les données, en
+    # dernier pour que toutes les tables ci-dessus existent déjà.
+    _migrate_to_multi_user(c)
 
     conn.commit()
     conn.close()
