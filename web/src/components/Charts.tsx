@@ -14,7 +14,7 @@ import {
 import type { Transaction } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, eur0, fmtMonth } from '../lib/ui'
-import type { Granularity } from '../lib/period'
+import { inPeriod, shiftPeriod, type Granularity, type Period } from '../lib/period'
 
 interface CatSlice {
   category: string
@@ -57,18 +57,99 @@ const FLOWS_SUBTITLE: Record<Granularity, string> = {
 }
 
 export default function Analytics() {
-  const { periodTransactions, period } = useBudget()
+  const { transactions, periodTransactions, period } = useBudget()
   const cats = useMemo(() => expensesByCategory(periodTransactions), [periodTransactions])
   const flows = useMemo(
     () => flowsByBucket(periodTransactions, period.granularity),
     [periodTransactions, period.granularity],
   )
+  const breakdown = useMemo(() => categoryBreakdown(transactions, period), [transactions, period])
 
   return (
     <section className="grid grid-cols-1 gap-4">
       <ExpensesDonut data={cats} />
+      <CategoryBreakdown rows={breakdown} hasPrev={period.granularity !== 'all'} />
       <FlowsBars data={flows} subtitle={FLOWS_SUBTITLE[period.granularity]} />
     </section>
+  )
+}
+
+interface CatRow {
+  category: string
+  total: number
+  prev: number
+}
+
+/** Dépenses par catégorie sur la période + total de la période précédente. */
+function categoryBreakdown(txs: Transaction[], period: Period): CatRow[] {
+  const prevPeriod = shiftPeriod(period, -1)
+  const cur = new Map<string, number>()
+  const prev = new Map<string, number>()
+  for (const t of txs) {
+    if (t.type !== 'expense') continue
+    if (inPeriod(t.date, period)) cur.set(t.category, (cur.get(t.category) ?? 0) + t.amount)
+    else if (inPeriod(t.date, prevPeriod)) prev.set(t.category, (prev.get(t.category) ?? 0) + t.amount)
+  }
+  return Array.from(cur, ([category, total]) => ({ category, total, prev: prev.get(category) ?? 0 })).sort(
+    (a, b) => b.total - a.total,
+  )
+}
+
+function CategoryBreakdown({ rows, hasPrev }: { rows: CatRow[]; hasPrev: boolean }) {
+  const total = rows.reduce((s, r) => s + r.total, 0)
+  const max = rows.reduce((m, r) => Math.max(m, r.total), 0)
+
+  return (
+    <div className={`${card} p-5`}>
+      <h2 className="text-sm font-semibold text-white/80">Détail par catégorie</h2>
+      <p className="mb-4 mt-0.5 text-xs text-white/40">
+        Montant, part{hasPrev ? ' et évolution vs période précédente' : ''}
+      </p>
+
+      {rows.length === 0 ? (
+        <Empty />
+      ) : (
+        <ul className="space-y-3">
+          {rows.map((r) => {
+            const hue = catHue(r.category)
+            const share = total ? Math.round((r.total / total) * 100) : 0
+            const delta = r.total - r.prev
+            return (
+              <li key={r.category}>
+                <div className="mb-1 flex items-center gap-2 text-sm">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `hsl(${hue} 65% 60%)` }} />
+                  <span className="flex-1 truncate text-white/80">{r.category}</span>
+                  {hasPrev && <Delta delta={delta} isNew={r.prev === 0 && r.total > 0} />}
+                  <span className="tabular font-medium text-white/90">{eur0.format(r.total)}</span>
+                  <span className="w-9 text-right text-xs text-white/40">{share}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: `hsl(${hue} 65% 55%)` }}
+                  />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function Delta({ delta, isNew }: { delta: number; isNew: boolean }) {
+  if (isNew) {
+    return <span className="rounded px-1 py-0.5 text-[10px] font-medium text-amber-300/90">nouveau</span>
+  }
+  if (Math.abs(delta) < 1) {
+    return <span className="text-[11px] text-white/30">=</span>
+  }
+  const up = delta > 0 // hausse de dépense = défavorable
+  return (
+    <span className={`tabular text-[11px] font-medium ${up ? 'text-rose-400/90' : 'text-emerald-400/90'}`}>
+      {up ? '▲' : '▼'} {eur0.format(Math.abs(delta))}
+    </span>
   )
 }
 
