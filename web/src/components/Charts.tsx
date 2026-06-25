@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import {
   PieChart,
   Pie,
@@ -68,7 +69,11 @@ export default function Analytics() {
   return (
     <section className="grid grid-cols-1 gap-4">
       <ExpensesDonut data={cats} />
-      <CategoryBreakdown rows={breakdown} hasPrev={period.granularity !== 'all'} />
+      <CategoryBreakdown
+        rows={breakdown}
+        expenses={periodTransactions}
+        hasPrev={period.granularity !== 'all'}
+      />
       <FlowsBars data={flows} subtitle={FLOWS_SUBTITLE[period.granularity]} />
     </section>
   )
@@ -95,7 +100,16 @@ function categoryBreakdown(txs: Transaction[], period: Period): CatRow[] {
   )
 }
 
-function CategoryBreakdown({ rows, hasPrev }: { rows: CatRow[]; hasPrev: boolean }) {
+function CategoryBreakdown({
+  rows,
+  expenses,
+  hasPrev,
+}: {
+  rows: CatRow[]
+  expenses: Transaction[]
+  hasPrev: boolean
+}) {
+  const [open, setOpen] = useState<string | null>(null)
   const total = rows.reduce((s, r) => s + r.total, 0)
   const max = rows.reduce((m, r) => Math.max(m, r.total), 0)
 
@@ -103,7 +117,7 @@ function CategoryBreakdown({ rows, hasPrev }: { rows: CatRow[]; hasPrev: boolean
     <div className={`${card} p-5`}>
       <h2 className="text-sm font-semibold text-white/80">Détail par catégorie</h2>
       <p className="mb-4 mt-0.5 text-xs text-white/40">
-        Montant, part{hasPrev ? ' et évolution vs période précédente' : ''}
+        Montant, part{hasPrev ? ', évolution' : ''} — clic pour voir où
       </p>
 
       {rows.length === 0 ? (
@@ -114,27 +128,95 @@ function CategoryBreakdown({ rows, hasPrev }: { rows: CatRow[]; hasPrev: boolean
             const hue = catHue(r.category)
             const share = total ? Math.round((r.total / total) * 100) : 0
             const delta = r.total - r.prev
+            const expanded = open === r.category
             return (
               <li key={r.category}>
-                <div className="mb-1 flex items-center gap-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => setOpen(expanded ? null : r.category)}
+                  className="flex w-full items-center gap-2 text-left text-sm"
+                >
+                  <ChevronRight
+                    size={14}
+                    className={`shrink-0 text-white/30 transition-transform ${expanded ? 'rotate-90' : ''}`}
+                  />
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `hsl(${hue} 65% 60%)` }} />
                   <span className="flex-1 truncate text-white/80">{r.category}</span>
                   {hasPrev && <Delta delta={delta} isNew={r.prev === 0 && r.total > 0} />}
                   <span className="tabular font-medium text-white/90">{eur0.format(r.total)}</span>
                   <span className="w-9 text-right text-xs text-white/40">{share}%</span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                </button>
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
                   <div
                     className="h-full rounded-full"
                     style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: `hsl(${hue} 65% 55%)` }}
                   />
                 </div>
+                {expanded && (
+                  <MerchantDetail
+                    txs={expenses.filter((t) => t.type === 'expense' && t.category === r.category)}
+                    hue={hue}
+                  />
+                )}
               </li>
             )
           })}
         </ul>
       )}
     </div>
+  )
+}
+
+/** Nettoie un libellé bancaire pour en extraire le marchand/lieu. */
+function cleanMerchant(label: string): string {
+  let s = label
+    .replace(/^CARTE\s+\d{2}\/\d{2}\/\d{2}\s+/i, '')
+    .replace(/\s+CB\*\d+\s*$/i, '')
+    .replace(/^(PRLV|PAIEMENT|VIR(\s+(SEPA|INST))?|RETRAIT)\s+/i, '')
+    .replace(/^(SEPA|ENVOYE PAR|RECU DE)\s+/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  if (s.length < 2) s = label.trim()
+  return s
+}
+
+interface MerchantBucket {
+  merchant: string
+  total: number
+  count: number
+}
+
+function MerchantDetail({ txs, hue }: { txs: Transaction[]; hue: number }) {
+  const buckets = useMemo(() => {
+    const m = new Map<string, MerchantBucket>()
+    for (const t of txs) {
+      const merchant = cleanMerchant(t.label)
+      const key = merchant.toLowerCase()
+      const b = m.get(key) ?? { merchant, total: 0, count: 0 }
+      b.total += t.amount
+      b.count += 1
+      m.set(key, b)
+    }
+    return Array.from(m.values()).sort((a, b) => b.total - a.total)
+  }, [txs])
+
+  if (buckets.length === 0) {
+    return <div className="py-2 pl-6 text-xs text-white/35">Aucune transaction.</div>
+  }
+
+  return (
+    <ul className="mt-2 space-y-1 border-l border-white/[0.08] pl-4 ml-1.5">
+      {buckets.map((b) => (
+        <li key={b.merchant} className="flex items-center gap-2 py-0.5 text-[13px]">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: `hsl(${hue} 50% 50%)` }} />
+          <span className="flex-1 truncate text-white/65">{b.merchant}</span>
+          {b.count > 1 && (
+            <span className="shrink-0 rounded-full bg-white/[0.06] px-1.5 text-[10px] text-white/40">×{b.count}</span>
+          )}
+          <span className="tabular shrink-0 text-white/80">{eur0.format(b.total)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
