@@ -250,6 +250,26 @@ def test_budget_report_with_carryover(client):
     assert client.get("/api/budgets/report?month=2026").status_code == 422
 
 
+def test_budget_income_shift_setting(client):
+    # Défaut 25 : salaire reçu le 29 mai finance juin.
+    assert client.get("/api/budgets/settings").json() == {"income_shift_day": 25}
+    client.post(
+        "/api/transactions",
+        json={"type": "income", "label": "Salaire", "amount": 2000.0,
+              "category": "Salaire", "date": "2026-05-29"},
+    )
+    assert client.get("/api/budgets/report?month=2026-06").json()["income"] == 2000.0
+    assert client.get("/api/budgets/report?month=2026-05").json()["income"] == 0.0
+
+    # Désactivation -> rattachement calendaire.
+    r = client.put("/api/budgets/settings", json={"income_shift_day": 0})
+    assert r.status_code == 200 and r.json() == {"income_shift_day": 0}
+    assert client.get("/api/budgets/report?month=2026-05").json()["income"] == 2000.0
+
+    # Valeur hors bornes rejetée.
+    assert client.put("/api/budgets/settings", json={"income_shift_day": 40}).status_code == 422
+
+
 def test_budget_recurring_endpoint(client):
     client.put("/api/budgets/Loisirs", json={"amount": 80.0})
     r = client.put("/api/budgets/Loisirs/recurring?month=2026-06", json={"enabled": True})

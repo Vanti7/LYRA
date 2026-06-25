@@ -11,6 +11,8 @@ from api.schemas import (
     BudgetIn,
     BudgetItem,
     BudgetReport,
+    BudgetSettings,
+    BudgetSettingsIn,
     RecurringIn,
     RolloverIn,
 )
@@ -30,6 +32,19 @@ def budget_report(
     service: BudgetPlanService = Depends(get_budget_plan_service),
 ):
     return service.report(month)
+
+
+@router.get("/settings", response_model=BudgetSettings)
+def get_settings(service: BudgetPlanService = Depends(get_budget_plan_service)):
+    return {"income_shift_day": service.get_income_shift_day()}
+
+
+@router.put("/settings", response_model=BudgetSettings)
+def set_settings(
+    payload: BudgetSettingsIn,
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    return service.set_income_shift_day(payload.income_shift_day)
 
 
 @router.get("/assignments", response_model=List[AssignmentItem])

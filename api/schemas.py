@@ -180,7 +180,20 @@ class BudgetReport(BaseModel):
     spent: float
     to_assign: float
     rest_to_live: float
+    income_shift_day: int
     categories: list[BudgetReportRow]
+
+
+class BudgetSettings(BaseModel):
+    """Réglages du budget."""
+
+    income_shift_day: int = Field(ge=0, le=28)
+
+
+class BudgetSettingsIn(BaseModel):
+    """Payload de mise à jour des réglages du budget."""
+
+    income_shift_day: int = Field(ge=0, le=28)
 
 
 class ImportResult(BaseModel):

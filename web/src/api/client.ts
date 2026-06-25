@@ -96,7 +96,12 @@ export interface BudgetReport {
   spent: number
   to_assign: number
   rest_to_live: number
+  income_shift_day: number
   categories: BudgetReportRow[]
+}
+
+export interface BudgetSettings {
+  income_shift_day: number
 }
 
 export interface Category {
@@ -144,6 +149,12 @@ export const api = {
   },
   getBudgetReport: (month: string) =>
     request<BudgetReport>(`/api/budgets/report?month=${month}`),
+  getBudgetSettings: () => request<BudgetSettings>('/api/budgets/settings'),
+  setBudgetSettings: (income_shift_day: number) =>
+    request<BudgetSettings>('/api/budgets/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ income_shift_day }),
+    }),
   setAssignment: (category: string, month: string, amount: number) =>
     request<{ category: string; amount: number }>(
       `/api/budgets/assignments/${encodeURIComponent(category)}?month=${month}`,

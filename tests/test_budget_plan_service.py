@@ -46,6 +46,11 @@ def factory(tmp_path):
             amount REAL NOT NULL,
             category TEXT NOT NULL
         );
+        CREATE TABLE settings (
+            key TEXT PRIMARY KEY,
+            value TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
     conn.commit()
@@ -229,6 +234,37 @@ def test_recurring_with_rollover_accumulates_without_activity(service):
     assert row["carryover"] == 300.0
     assert row["assigned"] == 100.0
     assert row["available"] == 400.0
+
+
+# --- Décalage des revenus (paie de fin de mois) ----------------------------
+
+def test_income_shift_default_is_25(service):
+    assert service.get_income_shift_day() == 25
+
+
+def test_income_end_of_month_counts_next_month(service, factory):
+    # Salaire reçu le 29 mai (>= seuil 25) -> finance le budget de juin.
+    _income(factory, "2026-05-29", 2000.0)
+    assert service.report("2026-06")["income"] == 2000.0
+    assert service.report("2026-05")["income"] == 0.0
+
+
+def test_income_before_threshold_stays_in_month(service, factory):
+    _income(factory, "2026-05-10", 2000.0)  # 10 < 25
+    assert service.report("2026-05")["income"] == 2000.0
+    assert service.report("2026-06")["income"] == 0.0
+
+
+def test_income_shift_disabled(service, factory):
+    service.set_income_shift_day(0)
+    _income(factory, "2026-05-29", 2000.0)
+    assert service.report("2026-05")["income"] == 2000.0
+    assert service.report("2026-06")["income"] == 0.0
+
+
+def test_set_income_shift_clamped(service):
+    assert service.set_income_shift_day(40) == {"income_shift_day": 28}
+    assert service.set_income_shift_day(-5) == {"income_shift_day": 0}
 
 
 def test_recurring_off_clears_anchor(service, factory):

@@ -27,6 +27,19 @@ def _next_month(ym):
     return f"{y}-{m + 1:02d}"
 
 
+def _prev_month(ym):
+    """'2026-06' -> '2026-05'."""
+    y, m = (int(x) for x in ym.split("-"))
+    if m == 1:
+        return f"{y - 1}-12"
+    return f"{y}-{m - 1:02d}"
+
+
+# Clé de réglage : jour-seuil de rattachement des revenus au mois suivant.
+INCOME_SHIFT_DAY = "income_shift_day"
+DEFAULT_INCOME_SHIFT_DAY = 25
+
+
 class BudgetPlanService:
     def __init__(self, connection_factory=get_connection):
         self._connect = connection_factory
@@ -189,6 +202,47 @@ class BudgetPlanService:
         finally:
             conn.close()
 
+    # --- Réglages -----------------------------------------------------------
+
+    def get_income_shift_day(self):
+        """Jour-seuil de rattachement des revenus au mois suivant.
+
+        Un revenu daté au jour >= seuil compte dans le budget du mois suivant
+        (paie de fin de mois). 0 = désactivé. Défaut = 25.
+        """
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute("SELECT value FROM settings WHERE key = ?", (INCOME_SHIFT_DAY,))
+            r = c.fetchone()
+        finally:
+            conn.close()
+        if r is None or r["value"] is None:
+            return DEFAULT_INCOME_SHIFT_DAY
+        try:
+            return max(0, min(28, int(r["value"])))
+        except (TypeError, ValueError):
+            return DEFAULT_INCOME_SHIFT_DAY
+
+    def set_income_shift_day(self, day):
+        """Définit le jour-seuil (borné 0..28 ; 0 = désactivé)."""
+        day = max(0, min(28, int(day)))
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                """
+                INSERT INTO settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+                                               updated_at = CURRENT_TIMESTAMP
+                """,
+                (INCOME_SHIFT_DAY, str(day)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return {"income_shift_day": day}
+
     # --- Report mensuel (le cœur) -------------------------------------------
 
     def report(self, month):
@@ -224,11 +278,29 @@ class BudgetPlanService:
                 """
             )
             spent = {(r["category"], r["m"]): float(r["s"]) for r in c.fetchall()}
-            c.execute(
-                "SELECT COALESCE(SUM(amount), 0) AS s FROM transactions "
-                "WHERE type = 'income' AND substr(date, 1, 7) = ?",
-                (month,),
-            )
+
+            shift = self.get_income_shift_day()
+            if shift > 0:
+                # Revenus du budget de `month` = ceux datés dans `month` avant le
+                # seuil + ceux du mois précédent au seuil ou après (paie de fin
+                # de mois rattachée au mois qu'elle finance).
+                c.execute(
+                    """
+                    SELECT COALESCE(SUM(amount), 0) AS s FROM transactions
+                    WHERE type = 'income' AND (
+                        (substr(date, 1, 7) = ? AND CAST(substr(date, 9, 2) AS INTEGER) < ?)
+                        OR
+                        (substr(date, 1, 7) = ? AND CAST(substr(date, 9, 2) AS INTEGER) >= ?)
+                    )
+                    """,
+                    (month, shift, _prev_month(month), shift),
+                )
+            else:
+                c.execute(
+                    "SELECT COALESCE(SUM(amount), 0) AS s FROM transactions "
+                    "WHERE type = 'income' AND substr(date, 1, 7) = ?",
+                    (month,),
+                )
             income = float(c.fetchone()["s"])
         finally:
             conn.close()
@@ -287,5 +359,6 @@ class BudgetPlanService:
             "spent": total_spent,
             "to_assign": round(income - total_assigned, 2),
             "rest_to_live": round(income - total_spent, 2),
+            "income_shift_day": shift,
             "categories": rows,
         }

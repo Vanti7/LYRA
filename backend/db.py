@@ -202,6 +202,18 @@ def init_db():
         )
     """)
 
+    # Réglages clé/valeur (global app). Ex. `income_shift_day` : jour-seuil à
+    # partir duquel un revenu est rattaché au budget du mois suivant (paie de
+    # fin de mois). Pas dans USER_SCOPED_TABLES pour l'instant — à scoper avec
+    # le chantier multi-user si besoin.
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     # Multi-utilisateur : table users + colonne user_id sur les données, en
     # dernier pour que toutes les tables ci-dessus existent déjà.
     _migrate_to_multi_user(c)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Infinity as InfinityIcon, Repeat, Trash2 } from 'lucide-react'
+import { CalendarClock, ChevronLeft, ChevronRight, Infinity as InfinityIcon, Repeat, Trash2 } from 'lucide-react'
 import { api, type BudgetReport, type BudgetReportRow } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, eur0, field } from '../lib/ui'
@@ -25,10 +25,16 @@ export default function Budget() {
   const [expenseCats, setExpenseCats] = useState<string[]>([])
   const [newCat, setNewCat] = useState('')
   const [newAmount, setNewAmount] = useState('')
+  const shiftDay = report?.income_shift_day ?? 0
 
   const load = useCallback(() => {
     api.getBudgetReport(month).then(setReport).catch(() => {})
   }, [month])
+
+  async function saveShiftDay(day: number) {
+    await api.setBudgetSettings(day)
+    load()
+  }
 
   // Recharge sur changement de mois et quand une transaction change ailleurs.
   useEffect(() => {
@@ -95,6 +101,8 @@ export default function Budget() {
         </div>
       </section>
 
+      <IncomeShiftControl day={shiftDay} onSave={saveShiftDay} />
+
       <section className={`${card} overflow-hidden`}>
         <div className="flex items-center justify-between gap-3 px-5 py-4">
           <h2 className="text-sm font-semibold text-white/80">Enveloppes</h2>
@@ -147,6 +155,49 @@ export default function Budget() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function IncomeShiftControl({ day, onSave }: { day: number; onSave: (day: number) => void }) {
+  const enabled = day > 0
+  return (
+    <div className={`${card} flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3`}>
+      <CalendarClock size={16} className={enabled ? 'text-violet-300' : 'text-white/30'} />
+      <div className="flex-1 text-xs text-white/60">
+        Paie de fin de mois
+        {enabled ? (
+          <>
+            {' '}: les revenus reçus à partir du{' '}
+            <input
+              type="number"
+              min={1}
+              max={28}
+              defaultValue={day}
+              key={day}
+              onBlur={(e) => {
+                const v = Math.max(1, Math.min(28, parseInt(e.target.value, 10) || 1))
+                if (v !== day) onSave(v)
+              }}
+              className="mx-0.5 w-12 rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-center text-white outline-none focus:border-violet-500/60"
+            />{' '}
+            comptent sur le <span className="text-white/80">mois suivant</span>.
+          </>
+        ) : (
+          <span className="text-white/40"> — désactivé (revenus rattachés au mois calendaire).</span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => onSave(enabled ? 0 : 25)}
+        className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+          enabled
+            ? 'text-white/45 hover:bg-white/[0.06] hover:text-white/70'
+            : 'bg-violet-500/15 text-violet-300 hover:bg-violet-500/25'
+        }`}
+      >
+        {enabled ? 'Désactiver' : 'Activer'}
+      </button>
     </div>
   )
 }
