@@ -14,7 +14,7 @@ import {
 } from 'recharts'
 import type { Transaction } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
-import { card, catHue, eur, eur0, fmtMonth } from '../lib/ui'
+import { card, catHue, eur, eur0, fmtDate, fmtMonth } from '../lib/ui'
 import { inPeriod, shiftPeriod, type Granularity, type Period } from '../lib/period'
 
 interface CatSlice {
@@ -69,6 +69,7 @@ export default function Analytics() {
   return (
     <section className="grid grid-cols-1 gap-4">
       <ExpensesDonut data={cats} />
+      <MerchantsBoard expenses={periodTransactions} />
       <CategoryBreakdown
         rows={breakdown}
         expenses={periodTransactions}
@@ -76,6 +77,118 @@ export default function Analytics() {
       />
       <FlowsBars data={flows} subtitle={FLOWS_SUBTITLE[period.granularity]} />
     </section>
+  )
+}
+
+interface Merchant {
+  merchant: string
+  total: number
+  count: number
+  category: string // catégorie dominante
+  txs: Transaction[]
+}
+
+/** Regroupe les dépenses par marchand (lieu) sur la période. */
+function merchantsBoard(expenses: Transaction[]): Merchant[] {
+  const m = new Map<string, Merchant & { catTotals: Map<string, number> }>()
+  for (const t of expenses) {
+    if (t.type !== 'expense') continue
+    const merchant = cleanMerchant(t.label)
+    const key = merchant.toLowerCase()
+    const e =
+      m.get(key) ??
+      ({ merchant, total: 0, count: 0, category: t.category, txs: [], catTotals: new Map() } as Merchant & {
+        catTotals: Map<string, number>
+      })
+    e.total += t.amount
+    e.count += 1
+    e.txs.push(t)
+    e.catTotals.set(t.category, (e.catTotals.get(t.category) ?? 0) + t.amount)
+    m.set(key, e)
+  }
+  const out = Array.from(m.values())
+  for (const e of out) {
+    e.category = Array.from(e.catTotals.entries()).sort((a, b) => b[1] - a[1])[0][0]
+    e.txs.sort((a, b) => b.date.localeCompare(a.date))
+  }
+  return out.sort((a, b) => b.total - a.total)
+}
+
+function MerchantsBoard({ expenses }: { expenses: Transaction[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const all = useMemo(() => merchantsBoard(expenses), [expenses])
+  const rows = showAll ? all : all.slice(0, 12)
+  const max = all.reduce((mx, r) => Math.max(mx, r.total), 0)
+
+  return (
+    <div className={`${card} p-5`}>
+      <h2 className="text-sm font-semibold text-white/80">Mes marchands</h2>
+      <p className="mb-4 mt-0.5 text-xs text-white/40">Où va l'argent sur la période — clic pour les passages</p>
+
+      {all.length === 0 ? (
+        <Empty />
+      ) : (
+        <>
+          <ul className="space-y-2.5">
+            {rows.map((r) => {
+              const hue = catHue(r.category)
+              const expanded = open === r.merchant
+              return (
+                <li key={r.merchant}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(expanded ? null : r.merchant)}
+                    className="flex w-full items-center gap-3 text-left"
+                  >
+                    <div
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-bold"
+                      style={{ backgroundColor: `hsl(${hue} 65% 60% / 0.16)`, color: `hsl(${hue} 70% 72%)` }}
+                    >
+                      {r.merchant.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-white/85">{r.merchant}</div>
+                      <div className="truncate text-xs text-white/40">
+                        {r.category} · {r.count} passage{r.count > 1 ? 's' : ''}
+                        {r.count > 1 ? ` · moy. ${eur0.format(r.total / r.count)}` : ''}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-sm font-semibold tabular text-white/90">{eur0.format(r.total)}</div>
+                  </button>
+                  <div className="mt-1 ml-12 h-1 overflow-hidden rounded-full bg-white/[0.05]">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: `hsl(${hue} 60% 52%)` }}
+                    />
+                  </div>
+                  {expanded && (
+                    <ul className="mt-2 ml-12 space-y-1 border-l border-white/[0.08] pl-3">
+                      {r.txs.map((t) => (
+                        <li key={t.id} className="flex items-center gap-2 py-0.5 text-[13px]">
+                          <span className="shrink-0 text-white/40">{fmtDate(t.date)}</span>
+                          <span className="flex-1 truncate text-white/55">{t.label}</span>
+                          <span className="tabular shrink-0 text-white/80">{eur0.format(t.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {all.length > 12 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="mt-4 w-full rounded-lg bg-white/[0.04] py-2 text-xs font-medium text-white/50 transition hover:bg-white/[0.07] hover:text-white/80"
+            >
+              {showAll ? 'Réduire' : `Voir les ${all.length} marchands`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 
