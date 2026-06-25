@@ -193,12 +193,12 @@ def test_budgets_crud(client):
 
     r = client.put("/api/budgets/Alimentation", json={"amount": 400.0})
     assert r.status_code == 200
-    assert r.json() == {"category": "Alimentation", "amount": 400.0, "rollover": True}
+    assert r.json() == {"category": "Alimentation", "amount": 400.0, "rollover": True, "recurring": False}
 
     # upsert (rollover conservé)
     client.put("/api/budgets/Alimentation", json={"amount": 450.0})
     assert client.get("/api/budgets").json() == [
-        {"category": "Alimentation", "amount": 450.0, "rollover": True}
+        {"category": "Alimentation", "amount": 450.0, "rollover": True, "recurring": False}
     ]
 
     # montant invalide
@@ -248,6 +248,25 @@ def test_budget_report_with_carryover(client):
 
     # Mois invalide rejeté.
     assert client.get("/api/budgets/report?month=2026").status_code == 422
+
+
+def test_budget_recurring_endpoint(client):
+    client.put("/api/budgets/Loisirs", json={"amount": 80.0})
+    r = client.put("/api/budgets/Loisirs/recurring?month=2026-06", json={"enabled": True})
+    assert r.status_code == 200
+    assert r.json()["recurring"] is True
+
+    # Récurrente -> modèle auto-assigné en juin sans assignation explicite.
+    rep = client.get("/api/budgets/report?month=2026-06").json()
+    row = next(r for r in rep["categories"] if r["category"] == "Loisirs")
+    assert row["assigned"] == 80.0
+    assert rep["assigned"] == 80.0  # compte dans le total assigné
+
+    # Désactivation.
+    client.put("/api/budgets/Loisirs/recurring?month=2026-06", json={"enabled": False})
+    rep = client.get("/api/budgets/report?month=2026-06").json()
+    row = next(r for r in rep["categories"] if r["category"] == "Loisirs")
+    assert row["assigned"] == 0.0
 
 
 def test_banking_requires_token(client, monkeypatch):

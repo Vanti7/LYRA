@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Repeat, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Infinity as InfinityIcon, Repeat, Trash2 } from 'lucide-react'
 import { api, type BudgetReport, type BudgetReportRow } from '../api/client'
 import { useBudget } from '../data/BudgetContext'
 import { card, catHue, eur, eur0, field } from '../lib/ui'
@@ -96,8 +96,16 @@ export default function Budget() {
       </section>
 
       <section className={`${card} overflow-hidden`}>
-        <div className="px-5 py-4">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
           <h2 className="text-sm font-semibold text-white/80">Enveloppes</h2>
+          <div className="flex items-center gap-3 text-[11px] text-white/35">
+            <span className="flex items-center gap-1">
+              <InfinityIcon size={12} className="text-emerald-300/70" /> récurrente
+            </span>
+            <span className="flex items-center gap-1">
+              <Repeat size={12} className="text-sky-300/70" /> report
+            </span>
+          </div>
         </div>
         {rows.length === 0 ? (
           <div className="px-5 pb-5 text-sm text-white/40">Aucune dépense ni budget ce mois-ci.</div>
@@ -162,7 +170,7 @@ function EnvelopeRow({ row, month, onChanged }: { row: BudgetReportRow; month: s
   const basis = row.carryover + row.assigned // ce qui est disponible avant dépense
   const pct = basis > 0 ? (row.spent / basis) * 100 : row.spent > 0 ? 100 : 0
   const barColor = pct > 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-500'
-  const isEnvelope = row.template != null || row.assigned > 0 || row.rollover
+  const isEnvelope = row.template != null || row.assigned > 0 || row.rollover || row.recurring
 
   async function commit() {
     const trimmed = val.trim()
@@ -185,6 +193,11 @@ function EnvelopeRow({ row, month, onChanged }: { row: BudgetReportRow; month: s
     onChanged()
   }
 
+  async function toggleRecurring() {
+    await api.setRecurring(row.category, month, !row.recurring)
+    onChanged()
+  }
+
   async function remove() {
     await api.deleteBudget(row.category)
     onChanged()
@@ -195,6 +208,18 @@ function EnvelopeRow({ row, month, onChanged }: { row: BudgetReportRow; month: s
       <div className="flex items-center gap-3">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `hsl(${hue} 65% 60%)` }} />
         <span className="flex-1 truncate text-sm text-white/90">{row.category}</span>
+
+        <button
+          type="button"
+          onClick={toggleRecurring}
+          aria-pressed={row.recurring}
+          title={row.recurring ? 'Récurrente (le modèle s’assigne chaque mois)' : 'Assignation manuelle'}
+          className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition ${
+            row.recurring ? 'bg-emerald-500/15 text-emerald-300' : 'text-white/30 hover:bg-white/[0.06] hover:text-white/60'
+          }`}
+        >
+          <InfinityIcon size={14} />
+        </button>
 
         <button
           type="button"

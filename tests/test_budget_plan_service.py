@@ -27,6 +27,7 @@ def factory(tmp_path):
             category TEXT NOT NULL UNIQUE,
             amount REAL NOT NULL,
             rollover INTEGER NOT NULL DEFAULT 1,
+            recurring TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE budget_assignments (
@@ -183,3 +184,59 @@ def test_report_includes_unbudgeted_spending(service, factory):
     assert row["spent"] == 60.0
     assert row["carryover"] == 0.0
     assert row["available"] == -60.0
+
+
+# --- Récurrence ------------------------------------------------------------
+
+def test_recurring_applies_template_without_assignment(service, factory):
+    service.set_budget("Courses", 200.0)
+    service.set_recurring("Courses", "2026-06")  # ancrage juin
+    _expense(factory, "2026-06-10", "Courses", 120.0)
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["recurring"] is True
+    assert row["assigned"] == 200.0  # modèle auto-assigné
+    assert row["available"] == 80.0
+
+
+def test_recurring_explicit_assignment_overrides(service, factory):
+    service.set_budget("Courses", 200.0)
+    service.set_recurring("Courses", "2026-06")
+    service.set_assignment("Courses", "2026-06", 300.0)  # override
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["assigned"] == 300.0
+
+
+def test_recurring_not_retroactive_before_anchor(service, factory):
+    service.set_budget("Courses", 200.0)
+    service.set_recurring("Courses", "2026-06")  # ancrage juin
+    _expense(factory, "2026-05-10", "Courses", 50.0)  # mai < ancrage
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    # Mai : assignation effective 0 (avant l'ancrage), dépense 50 -> report -50.
+    assert row["carryover"] == -50.0
+    assert row["assigned"] == 200.0
+
+
+def test_recurring_with_rollover_accumulates_without_activity(service):
+    # Sinking fund : 100/mois récurrent, jamais dépensé, ancrage avril.
+    service.set_budget("Vacances", 100.0)  # rollover défaut on
+    service.set_recurring("Vacances", "2026-04")
+    rep = service.report("2026-07")
+    row = next(r for r in rep["categories"] if r["category"] == "Vacances")
+    # avril+mai+juin reportés (3 * 100) + juillet assigné 100.
+    assert row["carryover"] == 300.0
+    assert row["assigned"] == 100.0
+    assert row["available"] == 400.0
+
+
+def test_recurring_off_clears_anchor(service, factory):
+    service.set_budget("Courses", 200.0)
+    service.set_recurring("Courses", "2026-06")
+    service.set_recurring("Courses", None)  # désactive
+    item = next(x for x in service.list_budgets() if x["category"] == "Courses")
+    assert item["recurring"] is False
+    rep = service.report("2026-06")
+    row = next(r for r in rep["categories"] if r["category"] == "Courses")
+    assert row["assigned"] == 0.0  # plus d'auto-assignation

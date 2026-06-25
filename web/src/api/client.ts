@@ -75,6 +75,7 @@ export interface BudgetItem {
   category: string
   amount: number
   rollover: boolean
+  recurring: boolean
 }
 
 export interface BudgetReportRow {
@@ -84,6 +85,7 @@ export interface BudgetReportRow {
   spent: number
   available: number
   rollover: boolean
+  recurring: boolean
   template: number | null
 }
 
@@ -159,6 +161,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ enabled }),
     }),
+  setRecurring: (category: string, month: string, enabled: boolean) =>
+    request<BudgetItem>(
+      `/api/budgets/${encodeURIComponent(category)}/recurring?month=${month}`,
+      { method: 'PUT', body: JSON.stringify({ enabled }) },
+    ),
   getImportSources: () => request<ImportSource[]>('/api/imports/sources'),
   importStatement: async (
     file: File,

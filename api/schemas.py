@@ -118,11 +118,12 @@ class ImportSource(BaseModel):
 
 
 class BudgetItem(BaseModel):
-    """Modèle d'enveloppe d'une catégorie (montant par défaut + report)."""
+    """Modèle d'enveloppe d'une catégorie (montant + report + récurrence)."""
 
     category: str
     amount: float
     rollover: bool = True
+    recurring: bool = False
 
 
 class BudgetIn(BaseModel):
@@ -134,6 +135,12 @@ class BudgetIn(BaseModel):
 
 class RolloverIn(BaseModel):
     """Payload d'activation/désactivation du report d'une catégorie."""
+
+    enabled: bool
+
+
+class RecurringIn(BaseModel):
+    """Payload d'activation/désactivation de la récurrence d'une catégorie."""
 
     enabled: bool
 
@@ -160,6 +167,7 @@ class BudgetReportRow(BaseModel):
     spent: float
     available: float
     rollover: bool
+    recurring: bool = False
     template: Optional[float] = None
 
 

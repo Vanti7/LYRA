@@ -11,6 +11,7 @@ from api.schemas import (
     BudgetIn,
     BudgetItem,
     BudgetReport,
+    RecurringIn,
     RolloverIn,
 )
 from backend.services.budget_plan_service import BudgetPlanService
@@ -65,6 +66,17 @@ def set_rollover(
     service: BudgetPlanService = Depends(get_budget_plan_service),
 ):
     return service.set_rollover(category, payload.enabled)
+
+
+@router.put("/{category}/recurring", response_model=BudgetItem)
+def set_recurring(
+    category: str,
+    payload: RecurringIn,
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    service: BudgetPlanService = Depends(get_budget_plan_service),
+):
+    # `month` sert d'ancrage à l'activation ; None désactive la récurrence.
+    return service.set_recurring(category, month if payload.enabled else None)
 
 
 @router.put("/{category}", response_model=BudgetItem)

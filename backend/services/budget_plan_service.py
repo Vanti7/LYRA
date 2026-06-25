@@ -2,10 +2,13 @@
 
 Python pur, connexion injectable. Deux niveaux :
 
-- `budgets` : le **modèle** d'une catégorie — un montant par défaut + un drapeau
-  `rollover` (le solde de l'enveloppe se reporte d'un mois sur l'autre).
+- `budgets` : le **modèle** d'une catégorie — un montant par défaut, un drapeau
+  `rollover` (le solde de l'enveloppe se reporte d'un mois sur l'autre) et un
+  ancrage `recurring` ('YYYY-MM' ou NULL : à partir de ce mois, le modèle
+  s'assigne automatiquement chaque mois sans ressaisie).
 - `budget_assignments` : le montant **réellement assigné** à une catégorie un
-  mois donné ('YYYY-MM'). Le report cumule ces assignations explicites.
+  mois donné ('YYYY-MM'), qui prime sur le modèle récurrent. Le report cumule
+  l'assignation *effective* (explicite, sinon récurrente depuis l'ancrage).
 
 `report(month)` calcule, pour chaque catégorie : reporté (carryover entrant),
 assigné, dépensé (depuis `transactions`) et disponible. Le dépensé et le report
@@ -31,17 +34,23 @@ class BudgetPlanService:
     # --- Modèle (budgets) ---------------------------------------------------
 
     def list_budgets(self):
-        """Liste des modèles (catégorie -> montant par défaut + rollover)."""
+        """Liste des modèles (catégorie -> montant + rollover + récurrence)."""
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("SELECT category, amount, rollover FROM budgets ORDER BY category")
-            return [
-                {"category": r["category"], "amount": float(r["amount"]), "rollover": bool(r["rollover"])}
-                for r in c.fetchall()
-            ]
+            c.execute("SELECT category, amount, rollover, recurring FROM budgets ORDER BY category")
+            return [self._budget_row(r) for r in c.fetchall()]
         finally:
             conn.close()
+
+    @staticmethod
+    def _budget_row(r):
+        return {
+            "category": r["category"],
+            "amount": float(r["amount"]),
+            "rollover": bool(r["rollover"]),
+            "recurring": r["recurring"] is not None,
+        }
 
     def set_budget(self, category, amount, rollover=None):
         """Définit (ou met à jour) le modèle d'une catégorie.
@@ -66,9 +75,7 @@ class BudgetPlanService:
                     (int(bool(rollover)), category),
                 )
             conn.commit()
-            c.execute("SELECT category, amount, rollover FROM budgets WHERE category = ?", (category,))
-            r = c.fetchone()
-            return {"category": r["category"], "amount": float(r["amount"]), "rollover": bool(r["rollover"])}
+            return self._fetch(c, category)
         finally:
             conn.close()
 
@@ -86,11 +93,36 @@ class BudgetPlanService:
                 (category, int(bool(enabled))),
             )
             conn.commit()
-            c.execute("SELECT category, amount, rollover FROM budgets WHERE category = ?", (category,))
-            r = c.fetchone()
-            return {"category": r["category"], "amount": float(r["amount"]), "rollover": bool(r["rollover"])}
+            return self._fetch(c, category)
         finally:
             conn.close()
+
+    def set_recurring(self, category, month):
+        """Active la récurrence (ancrage = `month`) ou la désactive (`month=None`).
+
+        Récurrente => le montant modèle s'assigne automatiquement à partir de
+        l'ancrage. Crée le modèle si besoin.
+        """
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                """
+                INSERT INTO budgets (category, amount, recurring) VALUES (?, 0, ?)
+                ON CONFLICT(category) DO UPDATE SET recurring = excluded.recurring,
+                                                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (category, month),
+            )
+            conn.commit()
+            return self._fetch(c, category)
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _fetch(c, category):
+        c.execute("SELECT category, amount, rollover, recurring FROM budgets WHERE category = ?", (category,))
+        return BudgetPlanService._budget_row(c.fetchone())
 
     def delete_budget(self, category):
         """Supprime le modèle d'une catégorie et toutes ses assignations."""
@@ -163,14 +195,23 @@ class BudgetPlanService:
         """Vue budgétaire d'un mois avec report cumulé des enveloppes.
 
         Renvoie un dict : totaux du mois + une ligne par catégorie (reporté,
-        assigné, dépensé, disponible, rollover).
+        assigné, dépensé, disponible, rollover, recurring).
+
+        L'assignation *effective* d'un mois = montant explicite si présent,
+        sinon le montant modèle quand la catégorie est récurrente et que le mois
+        est >= à son ancrage (sinon 0). Le report cumule cette assignation
+        effective ; l'ancrage borne le passé pour ne fabriquer aucun historique.
         """
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("SELECT category, amount, rollover FROM budgets")
+            c.execute("SELECT category, amount, rollover, recurring FROM budgets")
             templates = {
-                r["category"]: {"amount": float(r["amount"]), "rollover": bool(r["rollover"])}
+                r["category"]: {
+                    "amount": float(r["amount"]),
+                    "rollover": bool(r["rollover"]),
+                    "recurring": r["recurring"],  # mois d'ancrage 'YYYY-MM' ou None
+                }
                 for r in c.fetchall()
             }
             c.execute("SELECT category, month, amount FROM budget_assignments")
@@ -192,25 +233,37 @@ class BudgetPlanService:
         finally:
             conn.close()
 
+        def effective_assigned(cat, m):
+            if (cat, m) in assigned:
+                return assigned[(cat, m)]
+            t = templates.get(cat)
+            if t and t["recurring"] is not None and m >= t["recurring"]:
+                return t["amount"]
+            return 0.0
+
         categories = set(templates)
         categories |= {cat for (cat, _m) in assigned}
         categories |= {cat for (cat, _m) in spent}
 
         rows = []
         for cat in sorted(categories):
-            rollover = templates[cat]["rollover"] if cat in templates else False
-            # Mois d'activité de la catégorie (assignation ou dépense).
+            tmpl = templates.get(cat)
+            rollover = tmpl["rollover"] if tmpl else False
+            # Mois de départ du cumul = 1er mois actif (assignation, dépense ou
+            # ancrage de récurrence) ; au-delà l'assignation effective est 0.
             history = [m for (cc, m) in assigned if cc == cat]
             history += [m for (cc, m) in spent if cc == cat]
+            if tmpl and tmpl["recurring"] is not None:
+                history.append(tmpl["recurring"])
 
             carryover = 0.0
             if rollover and history:
                 m = min(history)
                 while m < month:
-                    carryover += assigned.get((cat, m), 0.0) - spent.get((cat, m), 0.0)
+                    carryover += effective_assigned(cat, m) - spent.get((cat, m), 0.0)
                     m = _next_month(m)
 
-            a = assigned.get((cat, month), 0.0)
+            a = effective_assigned(cat, month)
             s = spent.get((cat, month), 0.0)
             rows.append(
                 {
@@ -220,7 +273,8 @@ class BudgetPlanService:
                     "spent": round(s, 2),
                     "available": round(carryover + a - s, 2),
                     "rollover": rollover,
-                    "template": templates[cat]["amount"] if cat in templates else None,
+                    "recurring": bool(tmpl and tmpl["recurring"] is not None),
+                    "template": tmpl["amount"] if tmpl else None,
                 }
             )
 
