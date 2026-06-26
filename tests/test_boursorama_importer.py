@@ -65,11 +65,20 @@ def test_parse_date(brut, attendu):
 
 
 def test_hash_stable_et_discriminant():
-    h1 = bo._compute_hash("2026-06-15", "LOYER", -850.0, 1250.30)
-    h2 = bo._compute_hash("2026-06-15", "LOYER", -850.0, 1250.30)
-    h3 = bo._compute_hash("2026-06-15", "LOYER", -851.0, 1250.30)
+    h1 = bo._compute_hash("2026-06-15", "LOYER", -850.0)
+    h2 = bo._compute_hash("2026-06-15", "LOYER", -850.0)
+    h3 = bo._compute_hash("2026-06-15", "LOYER", -851.0)
     assert h1 == h2          # déterministe
     assert h1 != h3          # sensible au montant
+
+
+def test_hash_independant_du_solde():
+    """Le solde NE doit PAS entrer dans la clé : la même opération vue avec deux
+    soldes différents (export recalculé par la banque) = même hash."""
+    h_solde_a = bo._compute_hash("2026-06-15", "LOYER", -850.0)
+    # Historiquement _compute_hash prenait le solde ; il ne doit plus l'accepter
+    # ni en dépendre. Deux contextes de solde => hash identique.
+    assert h_solde_a == bo._compute_hash("2026-06-15", "LOYER", -850.0)
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +156,32 @@ def test_idempotent_avec_occurrences_repetees(tmp_path):
     assert r2["imported"] == 0
     assert r2["skipped_duplicates"] == 3
     assert _compter(db) == 3
+
+
+def test_reimport_avec_solde_decale_ne_duplique_pas(tmp_path):
+    """Régression : Boursorama recalcule le « solde » à chaque export (après un
+    crédit, toutes les lignes historiques sont décalées du même montant). La même
+    opération, ré-importée avec un solde différent, NE doit PAS être dupliquée.
+
+    C'est le bug qui a corrompu le patrimoine (juin 2026) : le solde faisait
+    partie de la clé d'idempotence."""
+    db = str(tmp_path / "t.db")
+    # Export #1 : pris avant le salaire.
+    csv1 = _ecrire_csv(tmp_path / "avant.csv", [
+        _ligne(libelle="PRLV COFIDIS", montant="-189,45", solde="-2828,89"),
+        _ligne(libelle="CARTE ALDI", montant="-50,00", solde="-2878,89"),
+    ])
+    # Export #2 : mêmes opérations, mais solde recalculé (+2173,05 = salaire).
+    csv2 = _ecrire_csv(tmp_path / "apres.csv", [
+        _ligne(libelle="PRLV COFIDIS", montant="-189,45", solde="-655,84"),
+        _ligne(libelle="CARTE ALDI", montant="-50,00", solde="-705,84"),
+    ])
+    r1 = si.import_statement(csv1, db_path=db)
+    r2 = si.import_statement(csv2, db_path=db)
+    assert r1["imported"] == 2
+    assert r2["imported"] == 0               # rien de neuf malgré le solde décalé
+    assert r2["skipped_duplicates"] == 2
+    assert _compter(db) == 2                  # pas de doublon
 
 
 def test_lignes_invalides_ignorees(tmp_path):

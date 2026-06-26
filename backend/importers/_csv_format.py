@@ -134,10 +134,16 @@ def parse_date(value, formats):
     return None if pd.isna(dt) else dt.strftime("%Y-%m-%d")
 
 
-def compute_hash(date_iso, libelle, montant, solde):
+def compute_hash(date_iso, libelle, montant):
+    """Clé d'idempotence : sha256(date|libelle|montant).
+
+    Le solde est volontairement EXCLU : il est recalculé d'un export à l'autre
+    (solde courant reconstitué) et casserait la déduplication au ré-import de
+    périodes qui se chevauchent. Les répétitions réelles du même jour sont
+    gérées par le suffixe d'occurrence côté `statement_importer`.
+    """
     montant_norm = "" if montant is None else f"{montant:.2f}"
-    solde_norm = "" if solde is None else f"{solde:.2f}"
-    cle = f"{date_iso}|{(libelle or '').strip()}|{montant_norm}|{solde_norm}"
+    cle = f"{date_iso}|{(libelle or '').strip()}|{montant_norm}"
     return hashlib.sha256(cle.encode("utf-8")).hexdigest()
 
 
@@ -231,7 +237,7 @@ def parse_with_format(path, fmt, categorizer=None):
                 "balance": solde,
                 "account": account or None,
                 "bank": fmt.bank,
-                "import_hash": compute_hash(date_iso, label, montant, solde),
+                "import_hash": compute_hash(date_iso, label, montant),  # solde exclu
             }
         )
     return rows_read, transactions

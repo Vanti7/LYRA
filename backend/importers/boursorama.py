@@ -20,7 +20,15 @@ Ce module ne fait QUE produire des transactions normalisées (dicts) ; la
 persistance idempotente est gérée par `statement_importer` (générique, commun
 à tous les formats). Convention du repo : montants stockés POSITIFS, `type`
 distingue 'income'/'expense' ; le montant signé sert au sens et à la clé
-d'idempotence (`import_hash` = sha256(date|libelle|montant|solde)).
+d'idempotence (`import_hash` = sha256(date|libelle|montant)).
+
+⚠️ Le **solde NE FAIT PAS** partie de la clé d'idempotence. Boursorama recalcule
+la colonne « solde » (solde courant reconstitué) à chaque export : après un
+nouveau crédit, toutes les lignes historiques se retrouvent décalées du même
+montant. Inclure le solde dans le hash faisait passer la *même* opération pour
+deux opérations distinctes lors d'un ré-import qui se chevauche → doublons
+massifs (cf. data-loss patrimoine de juin 2026). Les vraies répétitions du même
+jour restent gérées par le suffixe d'occurrence (#0, #1, …) côté importeur.
 """
 
 import hashlib
@@ -93,12 +101,16 @@ def _parse_date(valeur):
         return None
 
 
-def _compute_hash(date_iso, libelle, montant, solde):
-    """Clé naturelle d'idempotence : sha256(date|libelle|montant|solde)."""
+def _compute_hash(date_iso, libelle, montant):
+    """Clé naturelle d'idempotence : sha256(date|libelle|montant).
+
+    Le solde est volontairement EXCLU (cf. docstring du module) : il varie d'un
+    export à l'autre pour une même opération et casserait la déduplication au
+    ré-import.
+    """
     montant_norm = "" if montant is None else f"{montant:.2f}"
-    solde_norm = "" if solde is None else f"{solde:.2f}"
     libelle_norm = (libelle or "").strip()
-    cle = f"{date_iso}|{libelle_norm}|{montant_norm}|{solde_norm}"
+    cle = f"{date_iso}|{libelle_norm}|{montant_norm}"
     return hashlib.sha256(cle.encode("utf-8")).hexdigest()
 
 
@@ -175,7 +187,7 @@ def _row_to_transaction(row, categorizer):
         "balance": solde,
         "account": (str(row["num_compte"]).strip() or None) if row["num_compte"] is not None else None,
         "bank": (str(row["banque"]).strip() or None) if row["banque"] is not None else None,
-        "import_hash": _compute_hash(date_iso, libelle, montant, solde),
+        "import_hash": _compute_hash(date_iso, libelle, montant),
     }
 
 

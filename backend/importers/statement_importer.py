@@ -170,9 +170,10 @@ def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=Non
 
         hashes_dans_fichier = set()
         # Deux vraies opérations identiques le même jour partagent la même clé de
-        # base (la banque réutilise le solde de fin de journée). On suffixe un
-        # index d'occurrence (#0, #1, ...) dans l'ordre du fichier : on garde les
-        # répétitions réelles tout en restant idempotent au réimport.
+        # base (date|libellé|montant, le solde étant exclu — cf. importeurs). On
+        # suffixe un index d'occurrence (#0, #1, ...) dans l'ordre du fichier :
+        # on garde les répétitions réelles tout en restant idempotent au
+        # réimport, y compris quand le solde a été recalculé entre deux exports.
         occurrences = {}
         for tx in transactions:
             base = tx["import_hash"]
