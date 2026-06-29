@@ -9,9 +9,10 @@ catégorisation, et renvoie la synthèse. L'import alimente la table
 import os
 import tempfile
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 import backend.db as _db
+from api.deps import get_current_user
 from api.schemas import ImportResult, ImportSource
 from backend.importers import statement_importer as si
 
@@ -21,7 +22,7 @@ ACCEPTED_SUFFIXES = (".csv", ".xlsx", ".xls")
 
 
 @router.get("/sources", response_model=list[ImportSource])
-def import_sources():
+def import_sources(user: dict = Depends(get_current_user)):
     """Banques/formats supportés (pour le sélecteur de l'écran d'import)."""
     return si.list_sources()
 
@@ -32,6 +33,7 @@ async def import_statement_endpoint(
     file: UploadFile = File(...),
     account: str = Form(None),
     bank: str = Form(None),
+    user: dict = Depends(get_current_user),
 ):
     valid = {s["source"] for s in si.list_sources()}
     if source not in valid:
@@ -63,7 +65,7 @@ async def import_statement_endpoint(
             # (tests) tout en visant budget.db en production.
             resume = si.import_statement(
                 tmp_path, source=source, db_path=_db.DB_FILE, categorizer=categorizer,
-                account=(account or None), bank=(bank or None),
+                account=(account or None), bank=(bank or None), user_id=user["id"],
             )
         except Exception as e:
             raise HTTPException(

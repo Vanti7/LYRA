@@ -35,7 +35,8 @@ def normalize_account(acc):
 
 
 class AccountService:
-    def __init__(self, connection_factory=get_connection):
+    def __init__(self, user_id, connection_factory=get_connection):
+        self._uid = user_id
         self._connect = connection_factory
 
     def list_accounts(self):
@@ -54,8 +55,10 @@ class AccountService:
                 f"""
                 SELECT {acc_expr}, {bank_expr}, type, amount, {bal_expr}, date
                 FROM transactions
+                WHERE user_id = ?
                 ORDER BY date, id
-                """
+                """,
+                (self._uid,),
             )
             rows = c.fetchall()
         finally:

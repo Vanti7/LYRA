@@ -14,7 +14,8 @@ from backend.db import get_connection
 class AnalysisService:
     """Agrégations de transactions pour la visualisation."""
 
-    def __init__(self, connection_factory=get_connection):
+    def __init__(self, user_id, connection_factory=get_connection):
+        self._uid = user_id
         self._connect = connection_factory
 
     def expenses_by_category(self):
@@ -26,10 +27,11 @@ class AnalysisService:
                 """
                 SELECT category, SUM(amount) AS total
                 FROM transactions
-                WHERE type = 'expense'
+                WHERE user_id = ? AND type = 'expense'
                 GROUP BY category
                 ORDER BY total DESC
-                """
+                """,
+                (self._uid,),
             )
             return [{"category": r[0], "total": float(r[1] or 0)} for r in c.fetchall()]
         finally:
@@ -47,11 +49,11 @@ class AnalysisService:
                        SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) AS income,
                        SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS expense
                 FROM transactions
-                WHERE date >= ?
+                WHERE user_id = ? AND date >= ?
                 GROUP BY month
                 ORDER BY month
                 """,
-                (cutoff,),
+                (self._uid, cutoff),
             )
             return [
                 {"month": r[0], "income": float(r[1] or 0), "expense": float(r[2] or 0)}

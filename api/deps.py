@@ -40,21 +40,23 @@ def get_current_user(
     return user
 
 
-def get_budget_service() -> BudgetService:
-    return BudgetService()
+def get_budget_service(user: dict = Depends(get_current_user)) -> BudgetService:
+    return BudgetService(user["id"])
 
 
-def get_bank_service() -> BankService:
+def get_bank_service(user: dict = Depends(get_current_user)) -> BankService:
+    # BankService est sans données utilisateur (API GoCardless externe), mais on
+    # exige tout de même une session : la route ne doit pas être anonyme.
     return BankService()
 
 
-def get_analysis_service() -> AnalysisService:
-    return AnalysisService()
+def get_analysis_service(user: dict = Depends(get_current_user)) -> AnalysisService:
+    return AnalysisService(user["id"])
 
 
-def get_account_service() -> AccountService:
-    return AccountService()
+def get_account_service(user: dict = Depends(get_current_user)) -> AccountService:
+    return AccountService(user["id"])
 
 
-def get_budget_plan_service() -> BudgetPlanService:
-    return BudgetPlanService()
+def get_budget_plan_service(user: dict = Depends(get_current_user)) -> BudgetPlanService:
+    return BudgetPlanService(user["id"])

@@ -24,11 +24,13 @@ def factory(tmp_path):
         """
         CREATE TABLE budgets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            category TEXT NOT NULL UNIQUE,
+            category TEXT NOT NULL,
             amount REAL NOT NULL,
             rollover INTEGER NOT NULL DEFAULT 1,
             recurring TEXT,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            user_id INTEGER,
+            UNIQUE(category, user_id)
         );
         CREATE TABLE budget_assignments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -36,7 +38,8 @@ def factory(tmp_path):
             month TEXT NOT NULL,
             amount REAL NOT NULL,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(category, month)
+            user_id INTEGER,
+            UNIQUE(category, month, user_id)
         );
         CREATE TABLE transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,12 +47,15 @@ def factory(tmp_path):
             type TEXT NOT NULL,
             label TEXT NOT NULL,
             amount REAL NOT NULL,
-            category TEXT NOT NULL
+            category TEXT NOT NULL,
+            user_id INTEGER
         );
         CREATE TABLE settings (
-            key TEXT PRIMARY KEY,
+            key TEXT NOT NULL,
             value TEXT,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            user_id INTEGER,
+            UNIQUE(key, user_id)
         );
         """
     )
@@ -58,16 +64,20 @@ def factory(tmp_path):
     return f
 
 
+UID = 1
+
+
 @pytest.fixture
 def service(factory):
-    return BudgetPlanService(connection_factory=factory)
+    return BudgetPlanService(UID, connection_factory=factory)
 
 
 def _expense(factory, date, category, amount):
     conn = factory()
     conn.execute(
-        "INSERT INTO transactions (date, type, label, amount, category) VALUES (?, 'expense', ?, ?, ?)",
-        (date, category, amount, category),
+        "INSERT INTO transactions (date, type, label, amount, category, user_id) "
+        "VALUES (?, 'expense', ?, ?, ?, ?)",
+        (date, category, amount, category, UID),
     )
     conn.commit()
     conn.close()
@@ -76,8 +86,9 @@ def _expense(factory, date, category, amount):
 def _income(factory, date, amount):
     conn = factory()
     conn.execute(
-        "INSERT INTO transactions (date, type, label, amount, category) VALUES (?, 'income', 'Salaire', ?, 'Salaire')",
-        (date, amount),
+        "INSERT INTO transactions (date, type, label, amount, category, user_id) "
+        "VALUES (?, 'income', 'Salaire', ?, 'Salaire', ?)",
+        (date, amount, UID),
     )
     conn.commit()
     conn.close()

@@ -21,6 +21,14 @@ def client(tmp_path, monkeypatch):
 
     app = create_app()
     with TestClient(app) as c:
+        # Toutes les routes métier exigent une session : on inscrit/connecte un
+        # utilisateur de test (le cookie httpOnly est conservé par le client).
+        # L'inscription sème aussi ses catégories par défaut.
+        r = c.post(
+            "/api/auth/register",
+            json={"email": "test@lyra.app", "password": "motdepasse1", "display_name": "Test"},
+        )
+        assert r.status_code == 201
         yield c
 
 

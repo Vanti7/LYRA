@@ -35,18 +35,50 @@ def _table_has_column(cursor, table, column):
     return any(row[1] == column for row in cursor.fetchall())
 
 
+def _rebuild_table(cursor, table, create_sql, columns, marker, owner_id):
+    """Reconstruit une table pour passer ses contraintes d'unicité en
+    *par-utilisateur* (SQLite ne sait pas modifier une contrainte en place).
+
+    Idempotent : on inspecte le `sql` stocké dans sqlite_master et on ne
+    reconstruit que si `marker` (la nouvelle clause UNIQUE) en est absent.
+    `columns` est la liste des colonnes de la NOUVELLE table ; pour celles qui
+    n'existent pas encore dans l'ancienne (ex. user_id sur `settings`), on
+    injecte `owner_id` par défaut.
+    """
+    cursor.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name = ?", (table,)
+    )
+    row = cursor.fetchone()
+    if row is None or marker in (row[0] or ""):
+        return  # table absente, ou déjà migrée
+
+    old_cols = {r[1] for r in cursor.execute(f"PRAGMA table_info({table})").fetchall()}
+    tmp = f"{table}__mu_new"
+    cursor.execute(f"DROP TABLE IF EXISTS {tmp}")
+    cursor.execute(create_sql.format(name=tmp))
+    select_exprs = ", ".join(
+        col if col in old_cols else f"{owner_id} AS {col}" for col in columns
+    )
+    cursor.execute(
+        f"INSERT INTO {tmp} ({', '.join(columns)}) SELECT {select_exprs} FROM {table}"
+    )
+    cursor.execute(f"DROP TABLE {table}")
+    cursor.execute(f"ALTER TABLE {tmp} RENAME TO {table}")
+
+
 def _migrate_to_multi_user(cursor):
     """Introduit le multi-utilisateur de façon idempotente.
 
-    1. Crée la table `users`.
+    1. Crée les tables `users` et `sessions`.
     2. Garantit l'existence du compte propriétaire (OWNER_EMAIL).
     3. Ajoute `user_id` à chaque table de données si absente.
     4. Rattache toutes les lignes orphelines (user_id IS NULL) au propriétaire.
+    5. Reconstruit les tables dont l'unicité doit devenir *par-utilisateur*
+       (categories.name, budgets.category, budget_assignments(category, month),
+       settings.key) — sinon un upsert d'un utilisateur écraserait la ligne
+       d'un autre.
 
-    Réexécutable sans effet de bord. Les contraintes d'unicité globales
-    (categories.name, budgets.category, …) restent globales pour l'instant :
-    leur passage en unicité *par utilisateur* nécessite une reconstruction de
-    table et sera fait au commit de cloisonnement des services.
+    Réexécutable sans effet de bord.
     """
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
@@ -92,6 +124,80 @@ def _migrate_to_multi_user(cursor):
             )
         cursor.execute(
             f"UPDATE {table} SET user_id = ? WHERE user_id IS NULL", (owner_id,)
+        )
+
+    # Passage des contraintes d'unicité en par-utilisateur (reconstruction).
+    _rebuild_table(
+        cursor, "categories",
+        """
+        CREATE TABLE {name} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            user_id INTEGER REFERENCES users(id),
+            UNIQUE(name, user_id)
+        )
+        """,
+        ["id", "name", "type", "user_id"],
+        "UNIQUE(name, user_id)", owner_id,
+    )
+    _rebuild_table(
+        cursor, "budgets",
+        """
+        CREATE TABLE {name} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            amount REAL NOT NULL,
+            rollover INTEGER NOT NULL DEFAULT 1,
+            recurring TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            user_id INTEGER REFERENCES users(id),
+            UNIQUE(category, user_id)
+        )
+        """,
+        ["id", "category", "amount", "rollover", "recurring", "updated_at", "user_id"],
+        "UNIQUE(category, user_id)", owner_id,
+    )
+    _rebuild_table(
+        cursor, "budget_assignments",
+        """
+        CREATE TABLE {name} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            month TEXT NOT NULL,
+            amount REAL NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            user_id INTEGER REFERENCES users(id),
+            UNIQUE(category, month, user_id)
+        )
+        """,
+        ["id", "category", "month", "amount", "updated_at", "user_id"],
+        "UNIQUE(category, month, user_id)", owner_id,
+    )
+    _rebuild_table(
+        cursor, "settings",
+        """
+        CREATE TABLE {name} (
+            key TEXT NOT NULL,
+            value TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            user_id INTEGER REFERENCES users(id),
+            UNIQUE(key, user_id)
+        )
+        """,
+        ["key", "value", "updated_at", "user_id"],
+        "UNIQUE(key, user_id)", owner_id,
+    )
+
+    # Idempotence d'import : l'index unique sur import_hash doit devenir
+    # composite (import_hash, user_id) pour que deux utilisateurs puissent
+    # importer le même relevé. On ne le fait que si la colonne import_hash
+    # existe déjà (ajoutée par l'importeur ; absente d'une base fraîche).
+    if _table_has_column(cursor, "transactions", "import_hash"):
+        cursor.execute("DROP INDEX IF EXISTS idx_transactions_import_hash")
+        cursor.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_import_hash_user "
+            "ON transactions(import_hash, user_id)"
         )
 
 

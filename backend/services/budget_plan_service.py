@@ -14,6 +14,10 @@ Python pur, connexion injectable. Deux niveaux :
 assigné, dépensé (depuis `transactions`) et disponible. Le dépensé et le report
 sont calculés ici (et non côté front) car le carryover nécessite tout
 l'historique des assignations et des dépenses.
+
+Multi-utilisateur : tout est cloisonné par `user_id` (constructeur). Les
+contraintes d'unicité sont composites (category+user_id, etc.), donc les
+upserts `ON CONFLICT` ne peuvent pas toucher la ligne d'un autre utilisateur.
 """
 
 from backend.db import get_connection
@@ -41,7 +45,8 @@ DEFAULT_INCOME_SHIFT_DAY = 25
 
 
 class BudgetPlanService:
-    def __init__(self, connection_factory=get_connection):
+    def __init__(self, user_id, connection_factory=get_connection):
+        self._uid = user_id
         self._connect = connection_factory
 
     # --- Modèle (budgets) ---------------------------------------------------
@@ -51,7 +56,10 @@ class BudgetPlanService:
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("SELECT category, amount, rollover, recurring FROM budgets ORDER BY category")
+            c.execute(
+                "SELECT category, amount, rollover, recurring FROM budgets WHERE user_id = ? ORDER BY category",
+                (self._uid,),
+            )
             return [self._budget_row(r) for r in c.fetchall()]
         finally:
             conn.close()
@@ -76,16 +84,16 @@ class BudgetPlanService:
             roll = 1 if rollover is None else int(bool(rollover))
             c.execute(
                 """
-                INSERT INTO budgets (category, amount, rollover) VALUES (?, ?, ?)
-                ON CONFLICT(category) DO UPDATE SET amount = excluded.amount,
-                                                    updated_at = CURRENT_TIMESTAMP
+                INSERT INTO budgets (category, amount, rollover, user_id) VALUES (?, ?, ?, ?)
+                ON CONFLICT(category, user_id) DO UPDATE SET amount = excluded.amount,
+                                                             updated_at = CURRENT_TIMESTAMP
                 """,
-                (category, amount, roll),
+                (category, amount, roll, self._uid),
             )
             if rollover is not None:
                 c.execute(
-                    "UPDATE budgets SET rollover = ?, updated_at = CURRENT_TIMESTAMP WHERE category = ?",
-                    (int(bool(rollover)), category),
+                    "UPDATE budgets SET rollover = ?, updated_at = CURRENT_TIMESTAMP WHERE category = ? AND user_id = ?",
+                    (int(bool(rollover)), category, self._uid),
                 )
             conn.commit()
             return self._fetch(c, category)
@@ -99,11 +107,11 @@ class BudgetPlanService:
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO budgets (category, amount, rollover) VALUES (?, 0, ?)
-                ON CONFLICT(category) DO UPDATE SET rollover = excluded.rollover,
-                                                    updated_at = CURRENT_TIMESTAMP
+                INSERT INTO budgets (category, amount, rollover, user_id) VALUES (?, 0, ?, ?)
+                ON CONFLICT(category, user_id) DO UPDATE SET rollover = excluded.rollover,
+                                                             updated_at = CURRENT_TIMESTAMP
                 """,
-                (category, int(bool(enabled))),
+                (category, int(bool(enabled)), self._uid),
             )
             conn.commit()
             return self._fetch(c, category)
@@ -121,29 +129,34 @@ class BudgetPlanService:
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO budgets (category, amount, recurring) VALUES (?, 0, ?)
-                ON CONFLICT(category) DO UPDATE SET recurring = excluded.recurring,
-                                                    updated_at = CURRENT_TIMESTAMP
+                INSERT INTO budgets (category, amount, recurring, user_id) VALUES (?, 0, ?, ?)
+                ON CONFLICT(category, user_id) DO UPDATE SET recurring = excluded.recurring,
+                                                             updated_at = CURRENT_TIMESTAMP
                 """,
-                (category, month),
+                (category, month, self._uid),
             )
             conn.commit()
             return self._fetch(c, category)
         finally:
             conn.close()
 
-    @staticmethod
-    def _fetch(c, category):
-        c.execute("SELECT category, amount, rollover, recurring FROM budgets WHERE category = ?", (category,))
-        return BudgetPlanService._budget_row(c.fetchone())
+    def _fetch(self, c, category):
+        c.execute(
+            "SELECT category, amount, rollover, recurring FROM budgets WHERE category = ? AND user_id = ?",
+            (category, self._uid),
+        )
+        return self._budget_row(c.fetchone())
 
     def delete_budget(self, category):
         """Supprime le modèle d'une catégorie et toutes ses assignations."""
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("DELETE FROM budgets WHERE category = ?", (category,))
-            c.execute("DELETE FROM budget_assignments WHERE category = ?", (category,))
+            c.execute("DELETE FROM budgets WHERE category = ? AND user_id = ?", (category, self._uid))
+            c.execute(
+                "DELETE FROM budget_assignments WHERE category = ? AND user_id = ?",
+                (category, self._uid),
+            )
             conn.commit()
         finally:
             conn.close()
@@ -156,8 +169,8 @@ class BudgetPlanService:
         try:
             c = conn.cursor()
             c.execute(
-                "SELECT category, amount FROM budget_assignments WHERE month = ? ORDER BY category",
-                (month,),
+                "SELECT category, amount FROM budget_assignments WHERE month = ? AND user_id = ? ORDER BY category",
+                (month, self._uid),
             )
             return [{"category": r["category"], "amount": float(r["amount"])} for r in c.fetchall()]
         finally:
@@ -173,16 +186,16 @@ class BudgetPlanService:
         try:
             c = conn.cursor()
             c.execute(
-                "INSERT OR IGNORE INTO budgets (category, amount, rollover) VALUES (?, ?, 1)",
-                (category, amount),
+                "INSERT OR IGNORE INTO budgets (category, amount, rollover, user_id) VALUES (?, ?, 1, ?)",
+                (category, amount, self._uid),
             )
             c.execute(
                 """
-                INSERT INTO budget_assignments (category, month, amount) VALUES (?, ?, ?)
-                ON CONFLICT(category, month) DO UPDATE SET amount = excluded.amount,
-                                                           updated_at = CURRENT_TIMESTAMP
+                INSERT INTO budget_assignments (category, month, amount, user_id) VALUES (?, ?, ?, ?)
+                ON CONFLICT(category, month, user_id) DO UPDATE SET amount = excluded.amount,
+                                                                    updated_at = CURRENT_TIMESTAMP
                 """,
-                (category, month, amount),
+                (category, month, amount, self._uid),
             )
             conn.commit()
         finally:
@@ -195,8 +208,8 @@ class BudgetPlanService:
         try:
             c = conn.cursor()
             c.execute(
-                "DELETE FROM budget_assignments WHERE category = ? AND month = ?",
-                (category, month),
+                "DELETE FROM budget_assignments WHERE category = ? AND month = ? AND user_id = ?",
+                (category, month, self._uid),
             )
             conn.commit()
         finally:
@@ -213,7 +226,10 @@ class BudgetPlanService:
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("SELECT value FROM settings WHERE key = ?", (INCOME_SHIFT_DAY,))
+            c.execute(
+                "SELECT value FROM settings WHERE key = ? AND user_id = ?",
+                (INCOME_SHIFT_DAY, self._uid),
+            )
             r = c.fetchone()
         finally:
             conn.close()
@@ -232,11 +248,11 @@ class BudgetPlanService:
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO settings (key, value) VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value,
-                                               updated_at = CURRENT_TIMESTAMP
+                INSERT INTO settings (key, value, user_id) VALUES (?, ?, ?)
+                ON CONFLICT(key, user_id) DO UPDATE SET value = excluded.value,
+                                                        updated_at = CURRENT_TIMESTAMP
                 """,
-                (INCOME_SHIFT_DAY, str(day)),
+                (INCOME_SHIFT_DAY, str(day), self._uid),
             )
             conn.commit()
         finally:
@@ -259,7 +275,10 @@ class BudgetPlanService:
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("SELECT category, amount, rollover, recurring FROM budgets")
+            c.execute(
+                "SELECT category, amount, rollover, recurring FROM budgets WHERE user_id = ?",
+                (self._uid,),
+            )
             templates = {
                 r["category"]: {
                     "amount": float(r["amount"]),
@@ -268,14 +287,18 @@ class BudgetPlanService:
                 }
                 for r in c.fetchall()
             }
-            c.execute("SELECT category, month, amount FROM budget_assignments")
+            c.execute(
+                "SELECT category, month, amount FROM budget_assignments WHERE user_id = ?",
+                (self._uid,),
+            )
             assigned = {(r["category"], r["month"]): float(r["amount"]) for r in c.fetchall()}
             c.execute(
                 """
                 SELECT category, substr(date, 1, 7) AS m, SUM(amount) AS s
-                FROM transactions WHERE type = 'expense'
+                FROM transactions WHERE user_id = ? AND type = 'expense'
                 GROUP BY category, m
-                """
+                """,
+                (self._uid,),
             )
             spent = {(r["category"], r["m"]): float(r["s"]) for r in c.fetchall()}
 
@@ -287,19 +310,19 @@ class BudgetPlanService:
                 c.execute(
                     """
                     SELECT COALESCE(SUM(amount), 0) AS s FROM transactions
-                    WHERE type = 'income' AND (
+                    WHERE user_id = ? AND type = 'income' AND (
                         (substr(date, 1, 7) = ? AND CAST(substr(date, 9, 2) AS INTEGER) < ?)
                         OR
                         (substr(date, 1, 7) = ? AND CAST(substr(date, 9, 2) AS INTEGER) >= ?)
                     )
                     """,
-                    (month, shift, _prev_month(month), shift),
+                    (self._uid, month, shift, _prev_month(month), shift),
                 )
             else:
                 c.execute(
                     "SELECT COALESCE(SUM(amount), 0) AS s FROM transactions "
-                    "WHERE type = 'income' AND substr(date, 1, 7) = ?",
-                    (month,),
+                    "WHERE user_id = ? AND type = 'income' AND substr(date, 1, 7) = ?",
+                    (self._uid, month),
                 )
             income = float(c.fetchone()["s"])
         finally:

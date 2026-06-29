@@ -26,6 +26,7 @@ def factory(tmp_path):
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             date TEXT, type TEXT, label TEXT, amount REAL, category TEXT,
             subcategory TEXT, account TEXT, bank TEXT, balance REAL,
+            user_id INTEGER,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -36,16 +37,19 @@ def factory(tmp_path):
     return f
 
 
+UID = 1
+
+
 @pytest.fixture
 def service(factory):
-    return AccountService(connection_factory=factory)
+    return AccountService(UID, connection_factory=factory)
 
 
 def _seed(factory, rows):
     conn = factory()
     conn.executemany(
-        "INSERT INTO transactions (date, type, label, amount, category, account, bank, balance) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO transactions (date, type, label, amount, category, account, bank, balance, user_id) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, " + str(UID) + ")",
         rows,
     )
     conn.commit()

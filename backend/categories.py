@@ -1,5 +1,5 @@
 import sqlite3
-from .db import get_connection
+from .db import OWNER_EMAIL, get_connection
 
 DEFAULT_CATEGORIES = [
     # Dépenses
@@ -32,42 +32,69 @@ DEFAULT_SUBCATEGORIES = {
     "Aides": ["Allocations", "Aides au logement", "Autres aides"],
 }
 
-def create_categories_table():
-    """Crée la table des catégories si elle n'existe pas et ajoute les catégories par défaut si vide."""
-    conn = get_connection()
-    c = conn.cursor()
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS categories (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE,
-            type TEXT NOT NULL -- 'revenu' ou 'depense'
-        )
-    """)
-    # Ajout des catégories par défaut si la table est vide
-    c.execute("SELECT COUNT(*) FROM categories")
-    if c.fetchone()[0] == 0:
-        c.executemany("INSERT OR IGNORE INTO categories (name, type) VALUES (?, ?)", DEFAULT_CATEGORIES)
-        
-        # Ajouter les sous-catégories par défaut
-        for category_name, subcategories in DEFAULT_SUBCATEGORIES.items():
-            c.execute("SELECT id FROM categories WHERE name = ?", (category_name,))
-            category_id = c.fetchone()
-            if category_id:
-                for subcategory in subcategories:
-                    c.execute("""
-                        INSERT OR IGNORE INTO subcategories (name, parent_category_id)
-                        VALUES (?, ?)
-                    """, (subcategory, category_id[0]))
-    
-    conn.commit()
-    conn.close()
 
-def add_category(name, type_):
-    """Ajoute une nouvelle catégorie."""
+def seed_default_categories(conn, user_id):
+    """Sème les catégories/sous-catégories par défaut pour un utilisateur.
+
+    Idempotent (INSERT OR IGNORE sur l'unicité par-utilisateur). Utilise la
+    connexion fournie sans la fermer — l'appelant gère le commit/close.
+    """
+    c = conn.cursor()
+    c.executemany(
+        "INSERT OR IGNORE INTO categories (name, type, user_id) VALUES (?, ?, ?)",
+        [(name, type_, user_id) for name, type_ in DEFAULT_CATEGORIES],
+    )
+    for category_name, subcategories in DEFAULT_SUBCATEGORIES.items():
+        c.execute(
+            "SELECT id FROM categories WHERE name = ? AND user_id = ?",
+            (category_name, user_id),
+        )
+        row = c.fetchone()
+        if row:
+            for subcategory in subcategories:
+                c.execute(
+                    """
+                    INSERT OR IGNORE INTO subcategories (name, parent_category_id, user_id)
+                    VALUES (?, ?, ?)
+                    """,
+                    (subcategory, row[0], user_id),
+                )
+
+
+def create_categories_table():
+    """Garantit les catégories par défaut du compte propriétaire.
+
+    La table est créée par `db.init_db` ; ici on ne fait que semer les défauts
+    pour le propriétaire d'une base fraîche (s'il n'a encore aucune catégorie).
+    Les autres utilisateurs reçoivent leurs défauts à l'inscription. No-op sur
+    une base déjà peuplée (cas réel : l'historique migré porte déjà ses
+    catégories).
+    """
     conn = get_connection()
     try:
         c = conn.cursor()
-        c.execute("INSERT INTO categories (name, type) VALUES (?, ?)", (name, type_))
+        c.execute("SELECT id FROM users WHERE email = ?", (OWNER_EMAIL,))
+        owner = c.fetchone()
+        if owner is None:
+            return
+        owner_id = owner[0]
+        c.execute("SELECT COUNT(*) FROM categories WHERE user_id = ?", (owner_id,))
+        if c.fetchone()[0] == 0:
+            seed_default_categories(conn, owner_id)
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def add_category(user_id, name, type_):
+    """Ajoute une nouvelle catégorie pour un utilisateur."""
+    conn = get_connection()
+    try:
+        c = conn.cursor()
+        c.execute(
+            "INSERT INTO categories (name, type, user_id) VALUES (?, ?, ?)",
+            (name, type_, user_id),
+        )
         conn.commit()
     except Exception:
         # Sur IntegrityError (nom dupliqué), la transaction implicite reste
@@ -78,39 +105,14 @@ def add_category(name, type_):
     finally:
         conn.close()
 
-def delete_category(category_id):
-    """Supprime une catégorie par son ID."""
-    conn = get_connection()
-    try:
-        c = conn.cursor()
-        c.execute("DELETE FROM categories WHERE id = ?", (category_id,))
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
 
-def get_categories(type_=None):
-    """Récupère la liste des catégories, filtrées par type si précisé."""
-    conn = get_connection()
-    c = conn.cursor()
-    if type_:
-        c.execute("SELECT * FROM categories WHERE type = ?", (type_,))
-    else:
-        c.execute("SELECT * FROM categories")
-    categories = c.fetchall()
-    conn.close()
-    return categories
-
-def update_category(category_id, new_name, new_type):
-    """Modifie le nom et/ou le type d'une catégorie existante."""
+def delete_category(user_id, category_id):
+    """Supprime une catégorie de l'utilisateur par son ID."""
     conn = get_connection()
     try:
         c = conn.cursor()
         c.execute(
-            "UPDATE categories SET name = ?, type = ? WHERE id = ?",
-            (new_name, new_type, category_id)
+            "DELETE FROM categories WHERE id = ? AND user_id = ?", (category_id, user_id)
         )
         conn.commit()
     except Exception:
@@ -119,16 +121,49 @@ def update_category(category_id, new_name, new_type):
     finally:
         conn.close()
 
+
+def get_categories(user_id, type_=None):
+    """Récupère les catégories de l'utilisateur, filtrées par type si précisé."""
+    conn = get_connection()
+    c = conn.cursor()
+    if type_:
+        c.execute(
+            "SELECT * FROM categories WHERE user_id = ? AND type = ?", (user_id, type_)
+        )
+    else:
+        c.execute("SELECT * FROM categories WHERE user_id = ?", (user_id,))
+    categories = c.fetchall()
+    conn.close()
+    return categories
+
+
+def update_category(user_id, category_id, new_name, new_type):
+    """Modifie le nom et/ou le type d'une catégorie de l'utilisateur."""
+    conn = get_connection()
+    try:
+        c = conn.cursor()
+        c.execute(
+            "UPDATE categories SET name = ?, type = ? WHERE id = ? AND user_id = ?",
+            (new_name, new_type, category_id, user_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 # Nouvelles fonctions pour les sous-catégories
 
-def add_subcategory(name, parent_category_id):
+def add_subcategory(user_id, name, parent_category_id):
     """Ajoute une nouvelle sous-catégorie."""
     conn = get_connection()
     c = conn.cursor()
     try:
         c.execute(
-            "INSERT INTO subcategories (name, parent_category_id) VALUES (?, ?)",
-            (name, parent_category_id)
+            "INSERT INTO subcategories (name, parent_category_id, user_id) VALUES (?, ?, ?)",
+            (name, parent_category_id, user_id),
         )
         conn.commit()
         return True
@@ -137,49 +172,61 @@ def add_subcategory(name, parent_category_id):
     finally:
         conn.close()
 
-def delete_subcategory(subcategory_id):
-    """Supprime une sous-catégorie par son ID."""
+
+def delete_subcategory(user_id, subcategory_id):
+    """Supprime une sous-catégorie de l'utilisateur par son ID."""
     conn = get_connection()
     c = conn.cursor()
-    c.execute("DELETE FROM subcategories WHERE id = ?", (subcategory_id,))
+    c.execute(
+        "DELETE FROM subcategories WHERE id = ? AND user_id = ?",
+        (subcategory_id, user_id),
+    )
     conn.commit()
     conn.close()
 
-def get_subcategories(parent_category_id=None):
-    """Récupère la liste des sous-catégories, filtrées par catégorie parente si précisé."""
+
+def get_subcategories(user_id, parent_category_id=None):
+    """Récupère les sous-catégories de l'utilisateur, filtrées par parente si précisé."""
     conn = get_connection()
     c = conn.cursor()
     if parent_category_id:
-        c.execute("""
+        c.execute(
+            """
             SELECT s.*, c.name as parent_name, c.type as parent_type
             FROM subcategories s
             JOIN categories c ON c.id = s.parent_category_id
-            WHERE parent_category_id = ?
-        """, (parent_category_id,))
+            WHERE s.parent_category_id = ? AND s.user_id = ?
+            """,
+            (parent_category_id, user_id),
+        )
     else:
-        c.execute("""
+        c.execute(
+            """
             SELECT s.*, c.name as parent_name, c.type as parent_type
             FROM subcategories s
             JOIN categories c ON c.id = s.parent_category_id
-        """)
+            WHERE s.user_id = ?
+            """,
+            (user_id,),
+        )
     subcategories = c.fetchall()
     conn.close()
     return subcategories
 
-def update_subcategory(subcategory_id, new_name, new_parent_category_id=None):
-    """Modifie une sous-catégorie existante."""
+
+def update_subcategory(user_id, subcategory_id, new_name, new_parent_category_id=None):
+    """Modifie une sous-catégorie de l'utilisateur."""
     conn = get_connection()
     c = conn.cursor()
     if new_parent_category_id:
         c.execute(
-            "UPDATE subcategories SET name = ?, parent_category_id = ? WHERE id = ?",
-            (new_name, new_parent_category_id, subcategory_id)
+            "UPDATE subcategories SET name = ?, parent_category_id = ? WHERE id = ? AND user_id = ?",
+            (new_name, new_parent_category_id, subcategory_id, user_id),
         )
     else:
         c.execute(
-            "UPDATE subcategories SET name = ? WHERE id = ?",
-            (new_name, subcategory_id)
+            "UPDATE subcategories SET name = ? WHERE id = ? AND user_id = ?",
+            (new_name, subcategory_id, user_id),
         )
     conn.commit()
     conn.close()
-

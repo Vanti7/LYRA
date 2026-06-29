@@ -31,6 +31,7 @@ def factory(tmp_path):
             amount REAL NOT NULL,
             category TEXT NOT NULL,
             subcategory TEXT,
+            user_id INTEGER,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -41,15 +42,19 @@ def factory(tmp_path):
     return f
 
 
+UID = 1
+
+
 @pytest.fixture
 def service(factory):
-    return AnalysisService(connection_factory=factory)
+    return AnalysisService(UID, connection_factory=factory)
 
 
 def _seed(factory, rows):
     conn = factory()
     conn.executemany(
-        "INSERT INTO transactions (date, type, label, amount, category) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO transactions (date, type, label, amount, category, user_id) "
+        "VALUES (?, ?, ?, ?, ?, " + str(UID) + ")",
         rows,
     )
     conn.commit()

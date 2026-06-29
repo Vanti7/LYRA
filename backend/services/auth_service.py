@@ -63,15 +63,18 @@ class AuthService:
                     "UPDATE users SET password_hash = ?, display_name = COALESCE(?, display_name) WHERE id = ?",
                     (pwd_hash, display_name, row["id"]),
                 )
-                conn.commit()
                 user_id = row["id"]
             else:
                 c.execute(
                     "INSERT INTO users (email, password_hash, display_name) VALUES (?, ?, ?)",
                     (email, pwd_hash, display_name),
                 )
-                conn.commit()
                 user_id = c.lastrowid
+            # Dote le nouvel utilisateur des catégories par défaut (idempotent).
+            from backend.categories import seed_default_categories
+
+            seed_default_categories(conn, user_id)
+            conn.commit()
             return self._user_dict(c, user_id)
         finally:
             conn.close()

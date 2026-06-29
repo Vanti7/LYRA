@@ -59,6 +59,7 @@ def ensure_transactions_schema(conn):
         "account": "TEXT",
         "bank": "TEXT",
         "import_hash": "TEXT",
+        "user_id": "INTEGER",
     }
     for nom, type_sql in colonnes_import.items():
         try:
@@ -66,9 +67,14 @@ def ensure_transactions_schema(conn):
         except sqlite3.OperationalError:
             pass  # La colonne existe déjà.
 
+    # Idempotence d'import *par utilisateur* : un même relevé peut être importé
+    # par deux utilisateurs différents sans que l'un soit vu comme doublon de
+    # l'autre. On remplace l'ancien index global (import_hash) par un index
+    # composite (import_hash, user_id).
+    c.execute("DROP INDEX IF EXISTS idx_transactions_import_hash")
     c.execute(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_import_hash "
-        "ON transactions(import_hash)"
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_import_hash_user "
+        "ON transactions(import_hash, user_id)"
     )
     conn.commit()
 
@@ -121,13 +127,15 @@ def _get_parser(source):
 # ---------------------------------------------------------------------------
 
 def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=None,
-                     account=None, bank=None):
+                     account=None, bank=None, user_id=None):
     """Importe un relevé bancaire dans la table `transactions`.
 
     Args:
         path: chemin du fichier (.xlsx / .csv).
         source: identifiant de format/banque (ex. "boursorama").
         db_path: chemin de la base SQLite.
+        user_id: propriétaire des lignes importées (cloisonnement multi-user).
+            L'idempotence est calculée par utilisateur.
         categorizer: objet optionnel `categorize(libelle, marchand) ->
             (categorie, sous_categorie, type)` (moteur de règles). Si None,
             tout est "Non catégorisé".
@@ -155,7 +163,10 @@ def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=Non
         ensure_transactions_schema(conn)
         cursor = conn.cursor()
 
-        cursor.execute("SELECT import_hash FROM transactions WHERE import_hash IS NOT NULL")
+        cursor.execute(
+            "SELECT import_hash FROM transactions WHERE import_hash IS NOT NULL AND user_id IS ?",
+            (user_id,),
+        )
         hashes_connus = {r[0] for r in cursor.fetchall()}
 
         resume = {
@@ -191,14 +202,15 @@ def import_statement(path, source="boursorama", db_path=DB_FILE, categorizer=Non
                 """
                 INSERT OR IGNORE INTO transactions
                     (date, value_date, type, label, merchant, amount, category,
-                     subcategory, expense_type, balance, account, bank, import_hash)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     subcategory, expense_type, balance, account, bank, import_hash,
+                     user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tx["date"], tx["value_date"], tx["type"], tx["label"],
                     tx["merchant"], tx["amount"], tx["category"], tx["subcategory"],
                     tx["expense_type"], tx["balance"], tx["account"], tx["bank"],
-                    tx["import_hash"],
+                    tx["import_hash"], user_id,
                 ),
             )
             if cursor.rowcount > 0:

@@ -6,6 +6,10 @@ encapsule uniquement les accès SQLite et les calculs. Elle est appelée
 aujourd'hui par le wrapper Qt `BudgetManager`, et demain par les routers
 FastAPI, sans modification.
 
+Multi-utilisateur : toutes les opérations sont cloisonnées par `user_id`
+(transmis au constructeur). Aucune requête ne voit les données d'un autre
+utilisateur.
+
 Contrairement au wrapper Qt historique, les méthodes ici laissent remonter
 les exceptions (pas de `print` qui avale l'erreur) : c'est au consommateur
 — wrapper Qt ou endpoint FastAPI — de décider quoi en faire.
@@ -20,16 +24,17 @@ from backend.services.account_service import normalize_account
 class BudgetService:
     """Opérations de budget (transactions, totaux, épargne) sur la base."""
 
-    def __init__(self, connection_factory=get_connection):
+    def __init__(self, user_id, connection_factory=get_connection):
         # connection_factory permet d'injecter une autre base (tests, FastAPI
         # multi-base plus tard) sans toucher à la logique.
+        self._uid = user_id
         self._connect = connection_factory
 
     # ------------------------------------------------------------------ #
     # Transactions
     # ------------------------------------------------------------------ #
     def load_transactions(self):
-        """Retourne toutes les transactions (les plus récentes d'abord).
+        """Retourne toutes les transactions de l'utilisateur (récentes d'abord).
 
         Les colonnes account/bank (ajoutées par l'import) peuvent être absentes
         d'une base fraîche : on s'adapte au schéma présent.
@@ -45,8 +50,10 @@ class BudgetService:
                 SELECT id, date, type, label, amount, category, subcategory,
                        {acc}, {bank}, created_at, updated_at
                 FROM transactions
+                WHERE user_id = ?
                 ORDER BY date DESC
-                """
+                """,
+                (self._uid,),
             )
             txs = [dict(row) for row in c.fetchall()]
             # Normalise le compte (zéros initiaux) pour rester cohérent avec la
@@ -73,10 +80,10 @@ class BudgetService:
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO transactions (date, type, label, amount, category)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO transactions (date, type, label, amount, category, user_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (date_str, tx_type, label, amount, category),
+                (date_str, tx_type, label, amount, category, self._uid),
             )
             conn.commit()
         finally:
@@ -87,14 +94,16 @@ class BudgetService:
 
         Si `apply_to_all_same_label`, applique à toutes les transactions du même
         libellé ET même type (utile pour la longue traîne : virements récurrents,
-        marchands répétés). Retourne le nombre de lignes mises à jour.
+        marchands répétés). Retourne le nombre de lignes mises à jour. Cloisonné :
+        on ne touche jamais une transaction d'un autre utilisateur.
         """
         conn = self._connect()
         try:
             c = conn.cursor()
             if apply_to_all_same_label:
                 c.execute(
-                    "SELECT label, type FROM transactions WHERE id = ?", (tx_id,)
+                    "SELECT label, type FROM transactions WHERE id = ? AND user_id = ?",
+                    (tx_id, self._uid),
                 )
                 row = c.fetchone()
                 if row is None:
@@ -103,18 +112,18 @@ class BudgetService:
                     """
                     UPDATE transactions
                     SET category = ?, subcategory = NULL, updated_at = CURRENT_TIMESTAMP
-                    WHERE label = ? AND type = ?
+                    WHERE label = ? AND type = ? AND user_id = ?
                     """,
-                    (category, row["label"], row["type"]),
+                    (category, row["label"], row["type"], self._uid),
                 )
             else:
                 c.execute(
                     """
                     UPDATE transactions
                     SET category = ?, subcategory = NULL, updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
+                    WHERE id = ? AND user_id = ?
                     """,
-                    (category, tx_id),
+                    (category, tx_id, self._uid),
                 )
             conn.commit()
             return c.rowcount
@@ -136,8 +145,8 @@ class BudgetService:
         try:
             c = conn.cursor()
             c.execute(
-                "SELECT id, label FROM transactions WHERE category = ?",
-                (default_category,),
+                "SELECT id, label FROM transactions WHERE category = ? AND user_id = ?",
+                (default_category, self._uid),
             )
             pending = c.fetchall()
             updated = 0
@@ -148,9 +157,9 @@ class BudgetService:
                         """
                         UPDATE transactions
                         SET category = ?, subcategory = ?, updated_at = CURRENT_TIMESTAMP
-                        WHERE id = ?
+                        WHERE id = ? AND user_id = ?
                         """,
-                        (category, subcategory, row["id"]),
+                        (category, subcategory, row["id"], self._uid),
                     )
                     updated += 1
             conn.commit()
@@ -159,11 +168,11 @@ class BudgetService:
             conn.close()
 
     def reset_data(self):
-        """Vide la table des transactions."""
+        """Vide les transactions de l'utilisateur."""
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("DELETE FROM transactions")
+            c.execute("DELETE FROM transactions WHERE user_id = ?", (self._uid,))
             conn.commit()
         finally:
             conn.close()
@@ -172,10 +181,14 @@ class BudgetService:
     # Totaux
     # ------------------------------------------------------------------ #
     def get_total_income(self):
-        return self._sum_amount("SELECT SUM(amount) FROM transactions WHERE type = 'income'")
+        return self._sum_amount(
+            "SELECT SUM(amount) FROM transactions WHERE user_id = ? AND type = 'income'"
+        )
 
     def get_total_expenses(self):
-        return self._sum_amount("SELECT SUM(amount) FROM transactions WHERE type = 'expense'")
+        return self._sum_amount(
+            "SELECT SUM(amount) FROM transactions WHERE user_id = ? AND type = 'expense'"
+        )
 
     def get_total_savings(self):
         """Total d'épargne (dépôts - retraits) sur la catégorie 'Epargne'."""
@@ -186,7 +199,7 @@ class BudgetService:
                 WHEN type = 'expense' THEN -amount
                 END)
             FROM transactions
-            WHERE category = 'Epargne'
+            WHERE user_id = ? AND category = 'Epargne'
             """
         )
 
@@ -198,7 +211,7 @@ class BudgetService:
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute(query)
+            c.execute(query, (self._uid,))
             total = c.fetchone()[0] or 0.0
             return float(total)
         finally:
@@ -208,19 +221,23 @@ class BudgetService:
     # Épargne
     # ------------------------------------------------------------------ #
     def get_savings(self):
-        """Retourne la dernière ligne d'épargne, en créant un défaut si vide."""
+        """Retourne la dernière ligne d'épargne de l'utilisateur, défaut si vide."""
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute("SELECT * FROM savings ORDER BY updated_at DESC LIMIT 1")
+            c.execute(
+                "SELECT * FROM savings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1",
+                (self._uid,),
+            )
             row = c.fetchone()
             if row:
                 return dict(row)
             c.execute(
                 """
-                INSERT INTO savings (amount, target_amount, description)
-                VALUES (0, 0, 'Épargne initiale')
-                """
+                INSERT INTO savings (amount, target_amount, description, user_id)
+                VALUES (0, 0, 'Épargne initiale', ?)
+                """,
+                (self._uid,),
             )
             conn.commit()
             return {"amount": 0, "target_amount": 0, "description": "Épargne initiale"}
@@ -234,13 +251,14 @@ class BudgetService:
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO savings (amount, target_amount, description)
+                INSERT INTO savings (amount, target_amount, description, user_id)
                 VALUES (?,
-                    (SELECT target_amount FROM savings ORDER BY updated_at DESC LIMIT 1),
-                    (SELECT description FROM savings ORDER BY updated_at DESC LIMIT 1)
+                    (SELECT target_amount FROM savings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1),
+                    (SELECT description FROM savings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1),
+                    ?
                 )
                 """,
-                (amount,),
+                (amount, self._uid, self._uid, self._uid),
             )
             conn.commit()
         finally:
@@ -253,14 +271,15 @@ class BudgetService:
             c = conn.cursor()
             c.execute(
                 """
-                INSERT INTO savings (amount, target_amount, description)
+                INSERT INTO savings (amount, target_amount, description, user_id)
                 VALUES (
-                    (SELECT amount FROM savings ORDER BY updated_at DESC LIMIT 1),
+                    (SELECT amount FROM savings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1),
                     ?,
-                    (SELECT description FROM savings ORDER BY updated_at DESC LIMIT 1)
+                    (SELECT description FROM savings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1),
+                    ?
                 )
                 """,
-                (target,),
+                (self._uid, target, self._uid, self._uid),
             )
             conn.commit()
         finally:

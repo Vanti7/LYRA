@@ -35,6 +35,7 @@ def factory(tmp_path):
             amount REAL NOT NULL,
             category TEXT NOT NULL,
             subcategory TEXT,
+            user_id INTEGER,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -43,6 +44,7 @@ def factory(tmp_path):
             amount REAL NOT NULL,
             target_amount REAL,
             description TEXT,
+            user_id INTEGER,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         """
@@ -52,9 +54,14 @@ def factory(tmp_path):
     return f
 
 
+# user_id factice : les tests unitaires ne portent que sur un seul utilisateur ;
+# l'isolation A/B est vérifiée dans test_user_isolation.py.
+UID = 1
+
+
 @pytest.fixture
 def service(factory):
-    return BudgetService(connection_factory=factory)
+    return BudgetService(UID, connection_factory=factory)
 
 
 def test_add_income_and_expense_totals(service):
