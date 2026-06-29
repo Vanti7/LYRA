@@ -58,6 +58,18 @@ def _migrate_to_multi_user(cursor):
         )
     """)
 
+    # Sessions côté serveur : on stocke le SHA-256 d'un token opaque (jamais le
+    # token en clair). Le cookie httpOnly porte le token ; la session est ainsi
+    # révocable (vrai logout) et expirable, sans lib de signature.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP NOT NULL
+        )
+    """)
+
     # Compte propriétaire (idempotent grâce au UNIQUE sur email).
     cursor.execute(
         "INSERT OR IGNORE INTO users (email, display_name) VALUES (?, ?)",

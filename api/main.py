@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import accounts, analysis, banking, budgets, categories, imports, transactions
+from api.routers import accounts, analysis, auth, banking, budgets, categories, imports, transactions
 from backend.categories import create_categories_table
 from backend.db import init_db
 
@@ -47,6 +47,7 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok"}
 
+    app.include_router(auth.router)
     app.include_router(transactions.router)
     app.include_router(banking.router)
     app.include_router(analysis.router)

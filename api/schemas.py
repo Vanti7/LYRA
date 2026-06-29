@@ -8,6 +8,34 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+# Validation d'email volontairement légère (pas de dépendance email-validator) :
+# présence d'un « local@domaine.tld » basique. La vérification réelle se fait à
+# l'usage (lien de confirmation à venir si besoin).
+_EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class RegisterIn(BaseModel):
+    """Payload d'inscription."""
+
+    email: str = Field(pattern=_EMAIL_RE, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+    display_name: Optional[str] = None
+
+
+class LoginIn(BaseModel):
+    """Payload de connexion."""
+
+    email: str = Field(pattern=_EMAIL_RE, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserOut(BaseModel):
+    """Utilisateur courant renvoyé par l'API."""
+
+    id: int
+    email: str
+    display_name: Optional[str] = None
+
 
 class TransactionIn(BaseModel):
     """Payload de création d'une transaction."""
