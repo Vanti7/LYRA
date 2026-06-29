@@ -3,6 +3,32 @@
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
+/** Erreur d'API portant le code HTTP, pour distinguer un 401 (session expirée). */
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+// Handler global appelé sur tout 401 : l'AuthContext s'y branche pour repasser
+// l'app en état « déconnecté » dès qu'une session expire en cours d'usage.
+let onUnauthorized: (() => void) | null = null
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler
+}
+
+function fail(status: number, detail: string): never {
+  if (status === 401 && onUnauthorized) onUnauthorized()
+  throw new ApiError(status, detail)
+}
+
+export interface User {
+  id: number
+  email: string
+  display_name?: string | null
+}
+
 export interface Summary {
   total_income: number
   total_expenses: number
@@ -118,11 +144,12 @@ export interface NewCategory {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include', // envoie le cookie de session httpOnly
     ...init,
   })
   if (!res.ok) {
     const detail = await res.text()
-    throw new Error(`${res.status} ${res.statusText} — ${detail}`)
+    fail(res.status, `${res.status} ${res.statusText} — ${detail}`)
   }
   return res.json() as Promise<T>
 }
@@ -144,8 +171,11 @@ export const api = {
       body: JSON.stringify({ amount }),
     }),
   deleteBudget: async (category: string) => {
-    const res = await fetch(`${BASE_URL}/api/budgets/${encodeURIComponent(category)}`, { method: 'DELETE' })
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    const res = await fetch(`${BASE_URL}/api/budgets/${encodeURIComponent(category)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    })
+    if (!res.ok) fail(res.status, `${res.status} ${res.statusText}`)
   },
   getBudgetReport: (month: string) =>
     request<BudgetReport>(`/api/budgets/report?month=${month}`),
@@ -163,9 +193,9 @@ export const api = {
   deleteAssignment: async (category: string, month: string) => {
     const res = await fetch(
       `${BASE_URL}/api/budgets/assignments/${encodeURIComponent(category)}?month=${month}`,
-      { method: 'DELETE' },
+      { method: 'DELETE', credentials: 'include' },
     )
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    if (!res.ok) fail(res.status, `${res.status} ${res.statusText}`)
   },
   setRollover: (category: string, enabled: boolean) =>
     request<BudgetItem>(`/api/budgets/${encodeURIComponent(category)}/rollover`, {
@@ -188,10 +218,14 @@ export const api = {
     form.append('file', file)
     if (target?.account) form.append('account', target.account)
     if (target?.bank) form.append('bank', target.bank)
-    const res = await fetch(`${BASE_URL}/api/imports`, { method: 'POST', body: form })
+    const res = await fetch(`${BASE_URL}/api/imports`, {
+      method: 'POST',
+      body: form,
+      credentials: 'include',
+    })
     if (!res.ok) {
       const detail = await res.text()
-      throw new Error(`${res.status} — ${detail}`)
+      fail(res.status, `${res.status} — ${detail}`)
     }
     return res.json() as Promise<ImportResult>
   },
@@ -212,7 +246,30 @@ export const api = {
   updateCategory: (id: number, c: NewCategory) =>
     request<Category>(`/api/categories/${id}`, { method: 'PATCH', body: JSON.stringify(c) }),
   deleteCategory: async (id: number) => {
-    const res = await fetch(`${BASE_URL}/api/categories/${id}`, { method: 'DELETE' })
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
+    const res = await fetch(`${BASE_URL}/api/categories/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    })
+    if (!res.ok) fail(res.status, `${res.status} ${res.statusText}`)
   },
+
+  // --- Authentification ---
+  register: (email: string, password: string, displayName?: string) =>
+    request<User>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, display_name: displayName }),
+    }),
+  login: (email: string, password: string) =>
+    request<User>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: async () => {
+    const res = await fetch(`${BASE_URL}/api/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+    if (!res.ok) fail(res.status, `${res.status} ${res.statusText}`)
+  },
+  me: () => request<User>('/api/auth/me'),
 }

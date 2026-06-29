@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { House, Target, Wallet, ArrowLeftRight, ChartPie, Settings } from 'lucide-react'
+import { House, Target, Wallet, ArrowLeftRight, ChartPie, Settings, LogOut } from 'lucide-react'
 import { useBudget } from '../data/BudgetContext'
+import { useAuth } from '../data/AuthContext'
 
 const NAV = [
   { to: '/', label: 'Accueil', Icon: House, end: true },
@@ -62,12 +64,53 @@ function TopBar() {
           >
             <Settings size={17} />
           </NavLink>
-          <div className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-xs font-semibold text-white/60">
-            FO
-          </div>
+          <UserMenu />
         </div>
       </div>
     </header>
+  )
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/[\s@.]+/).filter(Boolean)
+  const letters = (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')
+  return (letters || name.slice(0, 2)).toUpperCase()
+}
+
+function UserMenu() {
+  const { user, logout } = useAuth()
+  const [open, setOpen] = useState(false)
+  const label = user?.display_name || user?.email || '?'
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Compte"
+        className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-xs font-semibold text-white/60 transition hover:text-white"
+      >
+        {initialsOf(label)}
+      </button>
+      {open && (
+        <>
+          {/* Voile pour fermer au clic extérieur. */}
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-11 z-40 w-56 rounded-2xl border border-white/10 bg-[#0A0E1A]/95 p-3 shadow-xl backdrop-blur-xl">
+            <div className="truncate px-1 pb-2 text-xs text-white/45">{user?.email}</div>
+            <button
+              onClick={() => {
+                setOpen(false)
+                void logout()
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+            >
+              <LogOut size={16} />
+              Se déconnecter
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 
