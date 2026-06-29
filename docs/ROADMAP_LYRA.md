@@ -30,7 +30,8 @@
 **Reste à faire (Phase 2 Web)**
 - ⬜ Gestion des catégories (écran + API CRUD) — *en cours*
 - ⬜ Import Boursorama exposé via le web (upload)
-- ⬜ Auth multi-user + couche `repositories/` PostgreSQL
+- ✅ **Auth multi-user** (SQLite + cookie de session httpOnly) : table `users`, `AuthService` (bcrypt + sessions révocables), `/api/auth/*`, cloisonnement de tous les services par `user_id`, front (login/register + garde de routes). Smoke test live validé le 2026-06-25. Migration PostgreSQL reportée au déploiement concurrent.
+  - ⬜ **TODO — Commit 5 : durcissement prod de l'auth** (avant déploiement HTTPS) : cookie `secure=True` + `SameSite` adapté au cross-site, origines CORS de prod, le tout activé par une variable d'env type `LYRA_ENV=prod`. Cf `api/routers/auth.py::_set_session_cookie` (TODO déjà en place) et `api/main.py::ALLOWED_ORIGINS`.
 - ⬜ Offline (IndexedDB) puis synchronisation chiffrée entre appareils (= Phase 3 « local-first »)
 
 > Stack effectif : Recharts (au lieu de Chart.js/D3), Tailwind v4, TypeScript, react-router.
